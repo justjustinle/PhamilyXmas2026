@@ -194,13 +194,13 @@ export default function App() {
             <CategoryBalance
               onClaim={claim}
               onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
-              onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
               onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
             <Vignette>
               <Turkey className="h-20 w-auto" />
             </Vignette>
             <GuestList
+              onEditDish={(dish) => setDishTarget({ kind: 'edit', dish })}
               onJoin={() => {
                 store.remove(KEYS.notComing);
                 joining.current = false;

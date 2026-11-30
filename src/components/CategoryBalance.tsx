@@ -15,12 +15,10 @@ import { Section } from './ui';
 export function CategoryBalance({
   onClaim,
   onEdit,
-  onSimilar,
   onDelete,
 }: {
   onClaim: (c: CategoryId) => void;
   onEdit: (d: Dish) => void;
-  onSimilar: (d: Dish) => void;
   onDelete: (d: Dish) => void;
 }) {
   const { dishes, event } = usePotluck();
@@ -104,7 +102,7 @@ export function CategoryBalance({
                     ) : (
                       <ul className="divide-y divide-rule/70">
                         {items.map((d) => (
-                          <DishRow key={d.id} dish={d} onEdit={onEdit} onSimilar={onSimilar} onDelete={onDelete} />
+                          <DishRow key={d.id} dish={d} onEdit={onEdit} onDelete={onDelete} />
                         ))}
                       </ul>
                     )}
@@ -130,12 +128,10 @@ export function CategoryBalance({
 function DishRow({
   dish,
   onEdit,
-  onSimilar,
   onDelete,
 }: {
   dish: Dish;
   onEdit: (d: Dish) => void;
-  onSimilar: (d: Dish) => void;
   onDelete: (d: Dish) => void;
 }) {
   const { canEdit, userId, mode, rsvps } = usePotluck();
@@ -154,21 +150,16 @@ function DishRow({
         {sample && <span className="text-ink-faint"> · sample</span>}
       </p>
       {dish.notes && <p className="mt-2 text-[0.9375rem] leading-relaxed break-words text-ink-soft">{dish.notes}</p>}
-      <p className="mt-1 flex flex-wrap items-center gap-x-5 text-[0.8125rem]">
-        <button type="button" onClick={() => onSimilar(dish)} className="min-h-11 text-ink-soft underline decoration-rule underline-offset-4 hover:text-wine">
-          Bring something similar
-        </button>
-        {editable && (
-          <>
-            <button type="button" onClick={() => onEdit(dish)} className="min-h-11 text-ink-soft underline decoration-rule underline-offset-4 hover:text-ink" aria-label={`Edit ${dish.dish_name}`}>
-              Edit
-            </button>
-            <button type="button" onClick={() => onDelete(dish)} className="min-h-11 text-wine underline decoration-wine/30 underline-offset-4" aria-label={`Remove ${dish.dish_name}`}>
-              Remove
-            </button>
-          </>
-        )}
-      </p>
+      {editable && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-5 text-[0.8125rem]">
+          <button type="button" onClick={() => onEdit(dish)} className="min-h-11 text-ink-soft underline decoration-rule underline-offset-4 hover:text-ink" aria-label={`Edit ${dish.dish_name}`}>
+            Edit
+          </button>
+          <button type="button" onClick={() => onDelete(dish)} className="min-h-11 text-wine underline decoration-wine/30 underline-offset-4" aria-label={`Remove ${dish.dish_name}`}>
+            Remove
+          </button>
+        </p>
+      )}
     </li>
   );
 }

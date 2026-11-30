@@ -2,8 +2,8 @@
 
 /*
  * Editorial holiday palette as CSS variables (paper / ink / wine / brass /
- * rule). Always the light alabaster palette, even when the phone is in
- * dark mode: the invitation should look the same for everyone.
+ * rule). Light alabaster by default whatever the phone's setting; guests can
+ * switch to the candlelit dark palette with the toggle in the header.
  */
 @theme inline {
   --font-display: 'Cormorant Garamond', 'Cormorant', ui-serif, Georgia, serif;
@@ -41,8 +41,29 @@
 }
 
 
+/* Dark mode is opt-in from the header toggle ("candlelit": umber paper, cream ink). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #17130f;
+  --paper-2: #211b16;
+  --ink: #f1eae0;
+  --ink-soft: #c9bfb3;
+  --ink-faint: #8f857b;
+  --rule: #3b332c;
+  --wine: #d9666c;
+  --wine-btn: #9e2a32;
+  --wine-btn-hover: #b3333c;
+  --on-wine: #fff8f0;
+  --brass: #d4a23a;
+  --pine: #8fb39b;
+}
+
 html {
   background: var(--paper);
+  transition: background-color 400ms ease;
+}
+body {
+  transition: background-color 400ms ease, color 400ms ease;
 }
 
 body {

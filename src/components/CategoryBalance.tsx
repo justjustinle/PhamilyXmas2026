@@ -12,7 +12,7 @@ export function CategoryBalance({ onClaim }: { onClaim: (c: CategoryId) => void 
   const neediest = neediestCategory(dishes, event);
 
   return (
-    <Section title="The table">
+    <Section title="Menu">
       <ul className="divide-y divide-rule border-y border-rule">
         {CATEGORIES.map((c) => {
           const n = counts[c.id];

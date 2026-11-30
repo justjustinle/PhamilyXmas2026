@@ -41,6 +41,7 @@ export const KEYS = {
   recoveryDismissed: 'phamily.recoveryPromptSeen',
   /** Set when a guest removes themselves, so we don't re-add them automatically. */
   notComing: 'phamily.notComing',
+  theme: 'phamily.theme',
 };
 
 export function byCreated<T extends { created_at: string }>(a: T, b: T) {

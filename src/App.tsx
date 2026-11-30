@@ -39,6 +39,20 @@ export default function App() {
   // First visit on this phone (no saved name, not arriving via an edit link): show the welcome screen.
   const [guestName, setGuestName] = useState(() => store.get(KEYS.name) ?? '');
   const [welcomed, setWelcomed] = useState(() => !!guestName || !!initialRecoveryCode);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (store.get(KEYS.theme) === 'dark' ? 'dark' : 'light'));
+
+  // Light by default; the dark palette only applies after the welcome screen, when chosen.
+  useEffect(() => {
+    const active = welcomed ? theme : 'light';
+    document.documentElement.dataset.theme = active;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', active === 'dark' ? '#17130F' : '#FAF7F2');
+  }, [welcomed, theme]);
+  const toggleTheme = () =>
+    setTheme((t) => {
+      const next = t === 'dark' ? 'light' : 'dark';
+      store.set(KEYS.theme, next);
+      return next;
+    });
 
   // Show a sticky action dock once the header buttons scroll out of view.
   useEffect(() => {
@@ -156,6 +170,8 @@ export default function App() {
         ref={ctaRef}
         onClaim={() => claim()}
         onIdeas={scrollToIdeas}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         guestName={p.myRsvp?.name || guestName || store.get(KEYS.name) || ''}
         onSwitchGuest={() => {
           // A different person on this phone: start a fresh identity, then ask their name.

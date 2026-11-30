@@ -27,7 +27,7 @@ export function MenuBoard({
   }));
 
   return (
-    <Section id="menu" title="The menu">
+    <Section id="menu" title="Dishes">
       <nav className="-mx-6 overflow-x-auto px-6 [scrollbar-width:none]" aria-label="Filter by course">
         <div className="flex w-max gap-6 border-b border-rule">
           <Tab active={cat === 'all'} onClick={() => setCat('all')}>

@@ -1,3 +1,4 @@
+import { Moon, Sun } from 'lucide-react';
 import { forwardRef } from 'react';
 import { daysUntil, dishesStillNeeded } from '../lib/util';
 import { usePotluck } from '../state/potluck';
@@ -6,8 +7,15 @@ import { Button, Divider } from './ui';
 /** The invitation masthead: date, title, where & when, the host's note, and the two actions. */
 export const Header = forwardRef<
   HTMLDivElement,
-  { onClaim: () => void; onIdeas: () => void; guestName: string; onSwitchGuest: () => void }
->(function Header({ onClaim, onIdeas, guestName, onSwitchGuest }, ctaRef) {
+  {
+    onClaim: () => void;
+    onIdeas: () => void;
+    guestName: string;
+    onSwitchGuest: () => void;
+    theme: 'light' | 'dark';
+    onToggleTheme: () => void;
+  }
+>(function Header({ onClaim, onIdeas, guestName, onSwitchGuest, theme, onToggleTheme }, ctaRef) {
   const { event, dishes, connection, phase } = usePotluck();
   const needed = dishesStillNeeded(dishes, event);
   const days = daysUntil(event.event_date);
@@ -29,6 +37,18 @@ export const Header = forwardRef<
             </>
           )}
         </p>
+        <div className="flex shrink-0 items-center gap-4">
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          role="switch"
+          aria-checked={theme === 'dark'}
+          aria-label="Dark mode"
+          className="smallcaps flex min-h-11 items-center gap-1.5 !text-[0.625rem] text-ink-faint transition-colors hover:text-ink"
+        >
+          {theme === 'dark' ? <Sun className="size-3.5" strokeWidth={1.5} aria-hidden /> : <Moon className="size-3.5" strokeWidth={1.5} aria-hidden />}
+          {theme === 'dark' ? 'Light' : 'Dark'}
+        </button>
         <p className="smallcaps flex shrink-0 items-center gap-2 !text-[0.625rem] text-ink-faint" title="Updates appear instantly">
           <span
             className={`size-1.5 rounded-full ${
@@ -37,6 +57,7 @@ export const Header = forwardRef<
           />
           {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline'}
         </p>
+        </div>
       </div>
 
       <p className="smallcaps mt-10 text-brass">Christmas Day · {countdown}</p>

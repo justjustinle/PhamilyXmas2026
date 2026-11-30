@@ -6,7 +6,6 @@ import { GuestList } from './components/Guests';
 import { Header } from './components/Header';
 import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components/Host';
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
-import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
 import { IdeaGenerator } from './components/Ideas';
 import { Welcome } from './components/Welcome';
@@ -31,10 +30,10 @@ export default function App() {
   const [pinOpen, setPinOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [recipeDish, setRecipeDish] = useState('');
+  const [recipeAuto, setRecipeAuto] = useState(false);
   const [showDock, setShowDock] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
   // First visit on this phone (no saved name, not arriving via an edit link): show the welcome screen.
@@ -65,11 +64,6 @@ export default function App() {
   }, [p.phase, welcomed]);
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
-
-  /** After a guest's first dish, offer the recovery link once. */
-  const afterSave = (isNew: boolean) => {
-    if (isNew && !store.get(KEYS.recoveryDismissed)) setTimeout(() => setRecoveryOpen(true), 900);
-  };
 
   // Signing up means coming. Once data has loaded:
   //  - if someone with this name is already on the list (another phone, or an old duplicate),
@@ -194,13 +188,13 @@ export default function App() {
             <CategoryBalance
               onClaim={claim}
               onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
-              onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
               onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
             <Vignette>
               <Turkey className="h-20 w-auto" />
             </Vignette>
             <GuestList
+              onEditDish={(dish) => setDishTarget({ kind: 'edit', dish })}
               onJoin={() => {
                 store.remove(KEYS.notComing);
                 joining.current = false;
@@ -218,6 +212,7 @@ export default function App() {
             <RecipeHelperCard
               onOpen={() => {
                 setRecipeDish('');
+                setRecipeAuto(false);
                 setRecipeOpen(true);
               }}
             />
@@ -237,11 +232,6 @@ export default function App() {
             Share on WhatsApp
           </Button>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
-            {(p.myRsvp || p.dishes.some((d) => d.user_id === p.userId)) && (
-              <button type="button" onClick={() => setRecoveryOpen(true)} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
-                My edit link
-              </button>
-            )}
             {!p.isHost && (
               <button type="button" onClick={() => setPinOpen(true)} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
                 Host
@@ -275,17 +265,18 @@ export default function App() {
         onClose={() => setDishTarget(null)}
         onSaved={(isNew) => {
           toast.success(isNew ? 'Claimed. Thank you.' : 'Saved.');
-          afterSave(isNew);
         }}
         onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
         onRecipeHelp={(name) => {
           setRecipeDish(name);
+          setRecipeAuto(false);
           setRecipeOpen(true);
         }}
       />
       <RecipeAssistant
         open={recipeOpen}
         initialDish={recipeDish}
+        autoGenerate={recipeAuto}
         onClose={() => setRecipeOpen(false)}
         onClaim={(c) => {
           setRecipeOpen(false);
@@ -303,13 +294,14 @@ export default function App() {
         onClose={() => setGeneratorOpen(false)}
         onPick={(i) => {
           setGeneratorOpen(false);
-          setDishTarget({ kind: 'new', fromIdea: true, dishName: i.dishName, category: i.category });
+          setRecipeDish(i.dishName);
+          setRecipeAuto(true);
+          setRecipeOpen(true);
         }}
       />
       <HostPinDialog open={pinOpen} onClose={() => setPinOpen(false)} />
       <EventEditor open={eventOpen} onClose={() => setEventOpen(false)} />
       <TargetsEditor open={targetsOpen} onClose={() => setTargetsOpen(false)} />
-      <RecoveryDialog open={recoveryOpen} onClose={() => setRecoveryOpen(false)} />
 
       <Sheet
         open={!!confirm}

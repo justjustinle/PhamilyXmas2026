@@ -23,7 +23,7 @@ const COURSE_LABEL: Record<IdeaCourse, string> = {
   drinks: 'Drinks',
 };
 
-/** "Generate me an idea": pick a course, the AI reads the menu and suggests dishes nobody has claimed. */
+/** "Generate me an idea": pick a course, the AI reads the menu and suggests dishes nobody has claimed. Each opens its recipe, where it can be claimed. */
 export function IdeaGenerator({
   open,
   onClose,
@@ -119,7 +119,7 @@ export function IdeaGenerator({
                     className="mt-1 !text-wine !decoration-wine/30"
                     onClick={() => onPick({ dishName: i.dish_name, category: course, tags: [], notes: '' })}
                   >
-                    I'll bring this
+                    See the recipe
                   </Button>
                 </li>
               ))}

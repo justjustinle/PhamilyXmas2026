@@ -49,15 +49,18 @@ export function RecipeHelperCard({ onOpen }: { onOpen: () => void }) {
 export function RecipeAssistant({
   open,
   initialDish,
+  autoGenerate = false,
   onClose,
   onClaim,
 }: {
   open: boolean;
   initialDish: string;
+  /** Skip the form and fetch the recipe for initialDish straight away (used from the idea generator). */
+  autoGenerate?: boolean;
   onClose: () => void;
   onClaim: (c: ClaimFromRecipe) => void;
 }) {
-  const { accessToken, mode } = usePotluck();
+  const { accessToken, mode, rsvps } = usePotluck();
   const toast = useToast();
   const [dish, setDish] = useState('');
   const [people, setPeople] = useState(12);
@@ -76,7 +79,15 @@ export function RecipeAssistant({
       setResult(null);
     }
     setError('');
-  }, [open, initialDish]);
+    if (initialDish && autoGenerate) {
+      // Scale for everyone coming, so the recipe is ready to cook as shown.
+      const headcount = rsvps.filter((r) => r.status === 'coming').reduce((n, r) => n + 1 + (r.extra_people || 0), 0);
+      const n = Math.min(RECIPE_LIMITS.maxPeople, Math.max(RECIPE_LIMITS.minPeople, headcount || people));
+      setPeople(n);
+      void generate(undefined, initialDish, n);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialDish, autoGenerate]);
 
   useEffect(() => {
     if (!loading) return;
@@ -84,15 +95,16 @@ export function RecipeAssistant({
     return () => clearInterval(t);
   }, [loading]);
 
-  async function generate(e?: FormEvent) {
+  async function generate(e?: FormEvent, dishOverride?: string, peopleOverride?: number) {
     e?.preventDefault();
-    const d = dish.trim();
+    const d = (dishOverride ?? dish).trim();
+    const forPeople = peopleOverride ?? people;
     if (!d) return setError('Which dish are you thinking of making?');
     setError('');
     setLoading(true);
     setLine(0);
     try {
-      const res = await fetchRecipe({ dish: d, people, portion, diet }, await accessToken());
+      const res = await fetchRecipe({ dish: d, people: forPeople, portion, diet }, await accessToken());
       setResult(res);
       setHave(new Set());
     } catch (err) {
@@ -337,7 +349,7 @@ function RecipeCard({
 
       <div className="no-print sticky bottom-0 -mx-6 mt-8 border-t border-rule bg-paper px-6 pt-4 pb-1 sm:-mx-8 sm:px-8">
         <Button arrow onClick={onClaim} className="w-full">
-          Claim this dish on the board
+          Claim this dish
         </Button>
         <div className="mt-1 flex justify-center gap-8">
           <Button variant="link" onClick={onBack}>

@@ -1,16 +1,16 @@
-import { CalendarHeart, Clock, MapPin, NotebookPen, UtensilsCrossed, Users } from 'lucide-react';
+import { CalendarHeart, ClipboardList, Clock, Lightbulb, MapPin, NotebookPen, UtensilsCrossed } from 'lucide-react';
 import { forwardRef } from 'react';
 import { usePotluck } from '../state/potluck';
-import { daysUntil, formatEventDate, headcount } from '../lib/util';
+import { daysUntil, dishesStillNeeded, formatEventDate } from '../lib/util';
 import { FairyLights } from './FairyLights';
 
 export const Header = forwardRef<
   HTMLDivElement,
-  { onClaim: () => void; onRsvp: () => void; guestName: string; onSwitchGuest: () => void }
+  { onClaim: () => void; onIdeas: () => void; guestName: string; onSwitchGuest: () => void }
 >(
-  function Header({ onClaim, onRsvp, guestName, onSwitchGuest }, ctaRef) {
-    const { event, dishes, rsvps, myRsvp, connection, phase } = usePotluck();
-    const { coming, maybe } = headcount(rsvps);
+  function Header({ onClaim, onIdeas, guestName, onSwitchGuest }, ctaRef) {
+    const { event, dishes, connection, phase } = usePotluck();
+    const needed = dishesStillNeeded(dishes, event);
     const days = daysUntil(event.event_date);
 
     return (
@@ -85,13 +85,17 @@ export const Header = forwardRef<
             </p>
           )}
 
-          <dl className="mt-5 grid grid-cols-3 gap-2 text-center">
-            <Stat label="Coming" value={coming} icon={<Users className="size-4" aria-hidden />} loading={phase === 'loading'} />
-            <Stat label="Maybe" value={maybe} loading={phase === 'loading'} />
+          <dl className="mt-5 grid grid-cols-2 gap-2 text-center">
             <Stat
               label="Dishes"
               value={dishes.length}
               icon={<UtensilsCrossed className="size-4" aria-hidden />}
+              loading={phase === 'loading'}
+            />
+            <Stat
+              label="Still needed"
+              value={needed}
+              icon={<ClipboardList className="size-4" aria-hidden />}
               loading={phase === 'loading'}
             />
           </dl>
@@ -107,11 +111,11 @@ export const Header = forwardRef<
             </button>
             <button
               type="button"
-              onClick={onRsvp}
+              onClick={onIdeas}
               className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-candle-500 px-3 text-base font-extrabold text-pine-950 shadow-lg shadow-black/25 transition hover:bg-candle-400 focus-visible:ring-3 focus-visible:ring-white focus-visible:outline-none motion-safe:active:scale-[0.98]"
             >
-              <CalendarHeart className="size-5" aria-hidden />
-              {myRsvp ? 'Update RSVP' : 'RSVP'}
+              <Lightbulb className="size-5" aria-hidden />
+              Need an idea?
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { CalendarHeart, FlaskConical, KeyRound, Link2, RotateCcw, Share2, Trash2, UtensilsCrossed } from 'lucide-react';
+import { FlaskConical, KeyRound, Lightbulb, Link2, RotateCcw, Share2, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryBalance } from './components/CategoryBalance';
 import { DishForm, type DishFormTarget } from './components/DishForm';
@@ -8,7 +8,8 @@ import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components
 import { MenuBoard } from './components/MenuBoard';
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
 import { RecoveryDialog } from './components/Recovery';
-import { RsvpForm } from './components/RsvpForm';
+import { GuestForm } from './components/GuestForm';
+import { IdeasBoard, SuggestForm } from './components/Ideas';
 import { Snow } from './components/Snow';
 import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
@@ -24,8 +25,9 @@ export default function App() {
   const p = usePotluck();
   const toast = useToast();
   const [dishTarget, setDishTarget] = useState<DishFormTarget | null>(null);
-  const [rsvpOpen, setRsvpOpen] = useState(false);
-  const [rsvpEditing, setRsvpEditing] = useState<Rsvp | undefined>();
+  const [guestOpen, setGuestOpen] = useState(false);
+  const [guestEditing, setGuestEditing] = useState<Rsvp | undefined>();
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -49,15 +51,39 @@ export default function App() {
   }, [p.phase, welcomed]);
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
-  const openRsvp = () => {
-    setRsvpEditing(p.myRsvp);
-    setRsvpOpen(true);
+  const openMyDetails = () => {
+    setGuestEditing(p.myRsvp);
+    setGuestOpen(true);
   };
+  const scrollToIdeas = () =>
+    document.getElementById('ideas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  /** After a guest's first successful sign-up, offer the recovery link once. */
+  /** After a guest's first dish, offer the recovery link once. */
   const afterSave = (isNew: boolean) => {
     if (isNew && !store.get(KEYS.recoveryDismissed)) setTimeout(() => setRecoveryOpen(true), 900);
   };
+
+  // Signing up means coming: put this guest on the list once the data has loaded.
+  const joining = useRef(false);
+  const { phase, userId, myRsvp, saveRsvp } = p;
+  useEffect(() => {
+    if (!welcomed || phase !== 'ready' || !userId || joining.current) return;
+    const name = store.get(KEYS.name);
+    if (!name || store.get(KEYS.notComing)) return;
+    if (myRsvp) {
+      if (myRsvp.name !== name) {
+        joining.current = true;
+        void saveRsvp({ name, status: 'coming', extra_people: 0, dietary: myRsvp.dietary }, myRsvp).finally(() => {
+          joining.current = false;
+        });
+      }
+      return;
+    }
+    joining.current = true;
+    void saveRsvp({ name, status: 'coming', extra_people: 0, dietary: '' }).then((ok) => {
+      if (!ok) joining.current = false;
+    });
+  }, [welcomed, phase, userId, myRsvp, saveRsvp, guestName]);
 
   if (!welcomed) {
     return (
@@ -65,6 +91,8 @@ export default function App() {
         <Welcome
           onDone={(name) => {
             store.set(KEYS.name, name);
+            store.remove(KEYS.notComing);
+            joining.current = false;
             setGuestName(name);
             setWelcomed(true);
             window.scrollTo(0, 0);
@@ -114,8 +142,8 @@ export default function App() {
       <Header
         ref={ctaRef}
         onClaim={() => claim()}
-        onRsvp={openRsvp}
-        guestName={guestName || store.get(KEYS.name) || ''}
+        onIdeas={scrollToIdeas}
+        guestName={p.myRsvp?.name || guestName || store.get(KEYS.name) || ''}
         onSwitchGuest={() => {
           store.remove(KEYS.name);
           setGuestName('');
@@ -130,6 +158,32 @@ export default function App() {
         ) : (
           <>
             <CategoryBalance onClaim={claim} />
+            <GuestList
+              onJoin={() => {
+                store.remove(KEYS.notComing);
+                joining.current = false;
+                setGuestName(store.get(KEYS.name) ?? '');
+                void saveRsvp({ name: store.get(KEYS.name) || 'Guest', status: 'coming', extra_people: 0, dietary: '' });
+              }}
+              onEdit={(r) => {
+                setGuestEditing(r);
+                setGuestOpen(true);
+              }}
+            />
+            <IdeasBoard
+              onSuggest={() => setSuggestOpen(true)}
+              onPick={(i) =>
+                setDishTarget({
+                  kind: 'new',
+                  fromIdea: true,
+                  dishName: i.dishName,
+                  category: i.category,
+                  tags: i.tags,
+                  notes: i.notes,
+                  suggestionId: i.suggestionId,
+                })
+              }
+            />
             <RecipeHelperCard
               onOpen={() => {
                 setRecipeDish('');
@@ -142,14 +196,7 @@ export default function App() {
               onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
               onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
-            <GuestList
-              onRsvp={openRsvp}
-              onEdit={(r) => {
-                setRsvpEditing(r);
-                setRsvpOpen(true);
-              }}
-            />
-            <DietaryPanel />
+            <DietaryPanel onAdd={openMyDetails} />
           </>
         )}
 
@@ -189,8 +236,8 @@ export default function App() {
           <Button tabIndex={showDock ? 0 : -1} onClick={() => claim()}>
             <UtensilsCrossed className="size-4" aria-hidden /> Claim a dish
           </Button>
-          <Button tabIndex={showDock ? 0 : -1} variant="gold" onClick={openRsvp}>
-            <CalendarHeart className="size-4" aria-hidden /> {p.myRsvp ? 'My RSVP' : 'RSVP'}
+          <Button tabIndex={showDock ? 0 : -1} variant="gold" onClick={scrollToIdeas}>
+            <Lightbulb className="size-4" aria-hidden /> Need an idea?
           </Button>
         </div>
       </div>
@@ -217,16 +264,13 @@ export default function App() {
           setDishTarget({ kind: 'new', fromRecipe: true, dishName: c.dishName, category: c.category, tags: c.tags, notes: c.notes });
         }}
       />
-      <RsvpForm
-        open={rsvpOpen}
-        editing={rsvpEditing}
-        onClose={() => setRsvpOpen(false)}
-        onSaved={(isNew) => {
-          toast.success(isNew ? 'RSVP sent. See you there!' : 'RSVP updated.');
-          afterSave(isNew);
-        }}
-        onDelete={(rsvp) => setConfirm({ kind: 'rsvp', rsvp })}
+      <GuestForm
+        open={guestOpen}
+        editing={guestEditing}
+        onClose={() => setGuestOpen(false)}
+        onRemove={(rsvp) => setConfirm({ kind: 'rsvp', rsvp })}
       />
+      <SuggestForm open={suggestOpen} onClose={() => setSuggestOpen(false)} />
       <HostPinDialog open={pinOpen} onClose={() => setPinOpen(false)} />
       <EventEditor open={eventOpen} onClose={() => setEventOpen(false)} />
       <TargetsEditor open={targetsOpen} onClose={() => setTargetsOpen(false)} />
@@ -235,7 +279,7 @@ export default function App() {
       <Sheet
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm?.kind === 'rsvp' ? 'Remove this RSVP?' : 'Remove this dish?'}
+        title={confirm?.kind === 'rsvp' ? (confirm.rsvp.user_id === p.userId ? "Can't make it?" : 'Remove from guest list?') : 'Remove this dish?'}
         icon={<Trash2 className="size-5" />}
       >
         <p className="mb-5 text-[15px] text-pine-900/80 dark:text-snow/80">
@@ -246,7 +290,13 @@ export default function App() {
           )}
           {confirm?.kind === 'rsvp' && (
             <>
-              <strong>{confirm.rsvp.name}</strong>'s RSVP will be removed from the guest list.
+              {confirm.rsvp.user_id === p.userId ? (
+                <>You'll be taken off the guest list. Your dishes stay on the menu unless you remove them too.</>
+              ) : (
+                <>
+                  <strong>{confirm.rsvp.name}</strong> will be removed from the guest list.
+                </>
+              )}
             </>
           )}
         </p>
@@ -259,7 +309,10 @@ export default function App() {
               const c = confirm;
               setConfirm(null);
               if (!c) return;
+              const self = c.kind === 'rsvp' && c.rsvp.user_id === p.userId;
+              if (self) store.set(KEYS.notComing, '1');
               const ok = c.kind === 'dish' ? await p.deleteDish(c.dish) : await p.deleteRsvp(c.rsvp);
+              if (!ok && self) store.remove(KEYS.notComing);
               if (ok) toast.info('Removed.');
             }}
           >

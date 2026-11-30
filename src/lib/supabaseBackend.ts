@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Backend, Dish, EventDetails, Rsvp, RowChange } from './types';
+import type { Backend, Dish, DishSuggestion, EventDetails, Rsvp, RowChange } from './types';
 
 function check(error: { message: string; code?: string } | null) {
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
@@ -45,18 +45,21 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async fetchAll() {
-      const [ev, dishes, rsvps] = await Promise.all([
+      const [ev, dishes, rsvps, suggestions] = await Promise.all([
         sb.from('event_details').select('*').eq('id', 1).single(),
         sb.from('dishes').select('*').order('created_at'),
         sb.from('rsvps').select('*').order('created_at'),
+        sb.from('dish_suggestions').select('*').order('created_at'),
       ]);
       check(ev.error);
       check(dishes.error);
       check(rsvps.error);
+      check(suggestions.error);
       return {
         event: ev.data as EventDetails,
         dishes: (dishes.data ?? []) as Dish[],
         rsvps: (rsvps.data ?? []) as Rsvp[],
+        suggestions: (suggestions.data ?? []) as DishSuggestion[],
       };
     },
 
@@ -68,7 +71,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
 
     subscribe(onChange, onResync, onConnection) {
       onConnection('connecting');
-      const handle = (table: 'dishes' | 'rsvps' | 'event_details') => (p: {
+      const handle = (table: 'dishes' | 'rsvps' | 'event_details' | 'dish_suggestions') => (p: {
         eventType: string;
         new: Record<string, unknown>;
         old: Record<string, unknown>;
@@ -84,6 +87,11 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         .channel('potluck-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dishes' }, handle('dishes'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rsvps' }, handle('rsvps'))
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'dish_suggestions' },
+          handle('dish_suggestions'),
+        )
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'event_details' },
@@ -113,6 +121,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           category: d.category,
           tags: d.tags,
           notes: d.notes,
+          suggestion_id: d.suggestion_id,
         });
         check(error);
       } else {
@@ -160,6 +169,25 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         check(error);
         requireRows(data);
       }
+    },
+
+    async saveSuggestion(s) {
+      const { error } = await sb.from('dish_suggestions').insert({
+        id: s.id,
+        user_id: s.user_id,
+        suggested_by: s.suggested_by,
+        dish_name: s.dish_name,
+        category: s.category,
+        tags: s.tags,
+        note: s.note,
+      });
+      check(error);
+    },
+
+    async deleteSuggestion(id) {
+      const { data, error } = await sb.from('dish_suggestions').delete().eq('id', id).select('id');
+      check(error);
+      requireRows(data);
     },
 
     async deleteRsvp(id) {

@@ -29,7 +29,7 @@ export function HostBar({ onEditEvent, onTargets }: { onEditEvent: () => void; o
         </button>
       </div>
       <p className="mb-3 text-sm text-pine-900/75 dark:text-snow/75">
-        You can edit or remove any dish or RSVP. Tap an entry's pencil to change it.
+        You can edit or remove any dish, guest or suggestion. Tap an entry's pencil to change it.
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" onClick={onEditEvent}>

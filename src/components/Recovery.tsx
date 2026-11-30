@@ -31,7 +31,7 @@ export function RecoveryDialog({ open, onClose }: { open: boolean; onClose: () =
   const link = code ? editLink(code) : '';
   const message =
     `🔑 My private edit link for ${event.title}.\n` +
-    `Open it on any phone to edit my dishes and RSVP. Don't share it!\n${link}`;
+    `Open it on any phone to edit my dishes and details. Don't share it!\n${link}`;
 
   const close = () => {
     store.set(KEYS.recoveryDismissed, '1');

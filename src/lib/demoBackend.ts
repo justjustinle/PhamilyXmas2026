@@ -1,5 +1,5 @@
 import { DEFAULT_EVENT } from './constants';
-import type { Backend, Dish, EventDetails, Rsvp, Snapshot } from './types';
+import type { Backend, Dish, DishSuggestion, EventDetails, Rsvp, Snapshot } from './types';
 import { store, uuid } from './util';
 
 /**
@@ -8,7 +8,7 @@ import { store, uuid } from './util';
  * `storage` event, and ownership rules mirror the real RLS policies.
  */
 
-const DATA_KEY = 'phamily.demo.data.v1';
+const DATA_KEY = 'phamily.demo.data.v3';
 const UID_KEY = 'phamily.demo.uid';
 
 interface DemoData extends Snapshot {
@@ -38,6 +38,7 @@ function seed(): DemoData {
     category,
     tags,
     notes,
+    suggestion_id: null,
     created_at: iso(600 - n * 30),
     updated_at: iso(600 - n * 30),
   });
@@ -67,15 +68,39 @@ function seed(): DemoData {
       dish(5, 'Kevin', 'Mulled wine', 'drinks', ['vegan', 'vegetarian', 'contains_alcohol'], 'Bringing a flask of a non-alcoholic one too'),
     ],
     rsvps: [
-      rsvp(1, 'Auntie Mai', 'coming', 2, 'No shellfish'),
-      rsvp(2, 'Uncle Tuan', 'coming', 1),
+      rsvp(1, 'Auntie Mai', 'coming', 0, 'No shellfish'),
+      rsvp(2, 'Uncle Tuan', 'coming', 0),
       rsvp(3, 'Grandma Hoa', 'coming', 0, 'Soft foods, please'),
-      rsvp(4, 'Linh', 'maybe', 0, 'Vegetarian'),
+      rsvp(4, 'Linh', 'coming', 0, 'Vegetarian'),
       rsvp(5, 'Kevin', 'coming', 0, 'Severe peanut allergy'),
-      rsvp(6, 'Cousin Bao', 'no', 0),
+      rsvp(6, 'Cousin Bao', 'coming', 0),
+    ],
+    suggestions: [
+      suggestion(1, 'Auntie Mai', 'Cranberry sauce', 'sides', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free'], 'Homemade if you can!'),
+      suggestion(2, 'Grandma Hoa', 'Chè (sweet soup)', 'desserts', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free'], ''),
     ],
     hosts: [],
     codes: {},
+  };
+}
+
+function suggestion(
+  n: number,
+  who: string,
+  dish_name: string,
+  category: DishSuggestion['category'],
+  tags: DishSuggestion['tags'],
+  note: string,
+): DishSuggestion {
+  return {
+    id: `${SAMPLE_PREFIX}suggestion-${n}`,
+    user_id: `${SAMPLE_PREFIX}${who.toLowerCase().replace(/\W+/g, '-')}`,
+    suggested_by: who,
+    dish_name,
+    category,
+    tags,
+    note,
+    created_at: iso(500 - n * 20),
   };
 }
 
@@ -131,7 +156,7 @@ export function createDemoBackend(): Backend {
 
     async fetchAll() {
       const d = load();
-      return clone({ event: d.event, dishes: d.dishes, rsvps: d.rsvps });
+      return clone({ event: d.event, dishes: d.dishes, rsvps: d.rsvps, suggestions: d.suggestions ?? [] });
     },
 
     async fetchIsHost() {
@@ -188,6 +213,25 @@ export function createDemoBackend(): Backend {
           updated_at: new Date().toISOString(),
         });
       }
+      save(d);
+    },
+
+    async saveSuggestion(s) {
+      await wait();
+      const d = load();
+      if (s.user_id !== uid) throw new Error('NOT_ALLOWED');
+      d.suggestions = [...(d.suggestions ?? []), s];
+      save(d);
+    },
+
+    async deleteSuggestion(id) {
+      await wait();
+      const d = load();
+      const existing = (d.suggestions ?? []).find((x) => x.id === id);
+      if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
+      d.suggestions = d.suggestions.filter((x) => x.id !== id);
+      // Mirror "on delete set null"
+      for (const x of d.dishes) if (x.suggestion_id === id) x.suggestion_id = null;
       save(d);
     },
 

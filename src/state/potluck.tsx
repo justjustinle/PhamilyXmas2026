@@ -15,6 +15,8 @@ import type {
   Connection,
   Dish,
   DishInput,
+  DishSuggestion,
+  SuggestionInput,
   EventDetails,
   EventPatch,
   RowChange,
@@ -33,6 +35,7 @@ interface State {
   event: EventDetails;
   dishes: Dish[];
   rsvps: Rsvp[];
+  suggestions: DishSuggestion[];
 }
 
 export interface PotluckApi extends State {
@@ -43,6 +46,8 @@ export interface PotluckApi extends State {
   deleteDish(dish: Dish): Promise<boolean>;
   saveRsvp(input: RsvpInput, existing?: Rsvp): Promise<boolean>;
   deleteRsvp(rsvp: Rsvp): Promise<boolean>;
+  saveSuggestion(input: SuggestionInput): Promise<boolean>;
+  deleteSuggestion(s: DishSuggestion): Promise<boolean>;
   updateEvent(patch: EventPatch): Promise<boolean>;
   verifyHostPin(pin: string): Promise<boolean>;
   leaveHost(): Promise<void>;
@@ -73,6 +78,7 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
     event: DEFAULT_EVENT,
     dishes: [],
     rsvps: [],
+    suggestions: [],
   });
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -91,10 +97,18 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
       if (c.kind === 'delete') {
         if (c.table === 'dishes') return { ...s, dishes: removeById(s.dishes, c.id) };
         if (c.table === 'rsvps') return { ...s, rsvps: removeById(s.rsvps, c.id) };
+        if (c.table === 'dish_suggestions')
+          return {
+            ...s,
+            suggestions: removeById(s.suggestions, c.id),
+            // mirror "on delete set null" locally
+            dishes: s.dishes.map((d) => (d.suggestion_id === c.id ? { ...d, suggestion_id: null } : d)),
+          };
         return s;
       }
       if (c.table === 'dishes') return { ...s, dishes: upsertById(s.dishes, c.row) };
       if (c.table === 'rsvps') return { ...s, rsvps: upsertById(s.rsvps, c.row) };
+      if (c.table === 'dish_suggestions') return { ...s, suggestions: upsertById(s.suggestions, c.row) };
       return { ...s, event: { ...s.event, ...c.row } };
     });
   }, []);
@@ -169,8 +183,14 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
       saveDish(input, existing) {
         const row: Dish = existing
           ? { ...existing, ...input, updated_at: now() }
-          : { id: uuid(), user_id: state.userId, ...input, created_at: now(), updated_at: now() };
-        if (!existing || isMine(existing)) store.set(KEYS.name, input.guest_name);
+          : {
+              id: uuid(),
+              user_id: state.userId,
+              ...input,
+              suggestion_id: input.suggestion_id ?? null,
+              created_at: now(),
+              updated_at: now(),
+            };
         return optimistic(
           (s) => ({ ...s, dishes: upsertById(s.dishes, row) }),
           (s) => ({ ...s, dishes: existing ? upsertById(s.dishes, existing) : removeById(s.dishes, row.id) }),
@@ -195,6 +215,23 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
           (s) => ({ ...s, rsvps: upsertById(s.rsvps, row) }),
           (s) => ({ ...s, rsvps: existing ? upsertById(s.rsvps, existing) : removeById(s.rsvps, row.id) }),
           () => backend.saveRsvp(row, !existing),
+        );
+      },
+
+      saveSuggestion(input) {
+        const row: DishSuggestion = { id: uuid(), user_id: state.userId, ...input, created_at: now() };
+        return optimistic(
+          (s) => ({ ...s, suggestions: upsertById(s.suggestions, row) }),
+          (s) => ({ ...s, suggestions: removeById(s.suggestions, row.id) }),
+          () => backend.saveSuggestion(row),
+        );
+      },
+
+      deleteSuggestion(sug) {
+        return optimistic(
+          (s) => ({ ...s, suggestions: removeById(s.suggestions, sug.id) }),
+          (s) => ({ ...s, suggestions: upsertById(s.suggestions, sug) }),
+          () => backend.deleteSuggestion(sug.id),
         );
       },
 

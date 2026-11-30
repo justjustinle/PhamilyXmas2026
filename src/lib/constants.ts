@@ -12,7 +12,7 @@ import {
   WheatOff,
   Wine,
 } from 'lucide-react';
-import type { CategoryId, EventDetails, RsvpStatus, TagId } from './types';
+import type { CategoryId, EventDetails, TagId } from './types';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -121,12 +121,6 @@ export const TAGS: TagMeta[] = [
 ];
 
 export const TAG_BY_ID = Object.fromEntries(TAGS.map((t) => [t.id, t])) as Record<TagId, TagMeta>;
-
-export const STATUS_LABEL: Record<RsvpStatus, string> = {
-  coming: 'Coming',
-  maybe: 'Maybe',
-  no: "Can't make it",
-};
 
 export const LIMITS = {
   name: 40,

@@ -1,4 +1,4 @@
-import { CATEGORIES, DEFAULT_TARGETS, STATUS_LABEL, TAG_BY_ID } from './constants';
+import { CATEGORIES, DEFAULT_TARGETS, TAG_BY_ID } from './constants';
 import type { CategoryId, Dish, EventDetails, Rsvp } from './types';
 
 /** UUID v4 that also works on plain-http LAN addresses (crypto.randomUUID needs HTTPS). */
@@ -39,6 +39,8 @@ export const KEYS = {
   name: 'phamily.name',
   recoveryCode: 'phamily.recoveryCode',
   recoveryDismissed: 'phamily.recoveryPromptSeen',
+  /** Set when a guest removes themselves, so we don't re-add them automatically. */
+  notComing: 'phamily.notComing',
 };
 
 export function byCreated<T extends { created_at: string }>(a: T, b: T) {
@@ -81,14 +83,16 @@ export function targetsOf(event: EventDetails): Record<CategoryId, number> {
   return { ...DEFAULT_TARGETS, ...(event.category_targets ?? {}) };
 }
 
-export function headcount(rsvps: Rsvp[]) {
-  let coming = 0;
-  let maybe = 0;
-  for (const r of rsvps) {
-    if (r.status === 'coming') coming += 1 + r.extra_people;
-    if (r.status === 'maybe') maybe += 1 + r.extra_people;
-  }
-  return { coming, maybe };
+/** Everyone who signed up is coming (rows marked 'no' are legacy and ignored). */
+export function guestsComing(rsvps: Rsvp[]): Rsvp[] {
+  return rsvps.filter((r) => r.status !== 'no');
+}
+
+/** Dishes still needed to hit every course target. */
+export function dishesStillNeeded(dishes: Dish[], event: EventDetails): number {
+  const counts = categoryCounts(dishes);
+  const targets = targetsOf(event);
+  return CATEGORIES.reduce((n, c) => n + Math.max(0, targets[c.id] - counts[c.id]), 0);
 }
 
 export function categoryCounts(dishes: Dish[]): Record<CategoryId, number> {
@@ -153,7 +157,7 @@ export function inviteMessage(event: EventDetails): string {
   return (
     `🎄 You're invited to ${event.title}!\n` +
     `📅 ${formatEventDate(event.event_date)}\n\n` +
-    `Tap to RSVP and claim a dish (no sign-up, just your name):\n${pageUrl()}`
+    `Tap to join and claim a dish (no sign-up, just your name):\n${pageUrl()}`
   );
 }
 
@@ -161,7 +165,7 @@ export function inviteMessage(event: EventDetails): string {
 export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp[]): string {
   const targets = targetsOf(event);
   const counts = categoryCounts(dishes);
-  const { coming, maybe } = headcount(rsvps);
+  const guests = guestsComing(rsvps);
   const lines: string[] = [];
   lines.push(`🎄 *${event.title}*`);
   lines.push(`📅 ${formatEventDate(event.event_date)} · 🕰️ ${event.event_time || 'TBC'}`);
@@ -187,15 +191,13 @@ export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp
     lines.push(`🙏 _Still needed: ${short.join(', ')}_`);
   }
   lines.push('');
-  lines.push(`*RSVPs* — ${coming} coming, ${maybe} maybe`);
-  for (const status of ['coming', 'maybe', 'no'] as const) {
-    const list = rsvps.filter((r) => r.status === status);
-    if (!list.length) continue;
-    const icon = status === 'coming' ? '✅' : status === 'maybe' ? '🤔' : '❌';
-    const names = list.map((r) => (r.extra_people ? `${r.name} (+${r.extra_people})` : r.name));
-    lines.push(`${icon} ${STATUS_LABEL[status]}: ${names.join(', ')}`);
-  }
-  const needs = rsvps.filter((r) => r.status !== 'no' && r.dietary.trim());
+  lines.push('*Signed up* (dishes claimed)');
+  lines.push(
+    guests.length
+      ? guests.map((r) => `${r.name} (${dishes.filter((d) => d.user_id === r.user_id).length})`).join(', ')
+      : '_Nobody yet_',
+  );
+  const needs = guests.filter((r) => r.dietary.trim());
   if (needs.length) {
     lines.push('');
     lines.push('⚠️ *Dietary needs*');

@@ -8,7 +8,7 @@ import { usePotluck } from '../state/potluck';
 import { Button, Field, Sheet, inputClass } from './ui';
 
 export type DishFormTarget =
-  | { kind: 'new'; category?: CategoryId; tags?: TagId[]; similarTo?: string; dishName?: string; notes?: string; fromRecipe?: boolean }
+  | { kind: 'new'; category?: CategoryId; tags?: TagId[]; similarTo?: string; dishName?: string; notes?: string; fromRecipe?: boolean; fromIdea?: boolean; suggestionId?: string }
   | { kind: 'edit'; dish: Dish };
 
 export function DishForm({
@@ -102,6 +102,10 @@ export function DishForm({
       category,
       tags: [...tags].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
       notes: notes.trim().slice(0, LIMITS.notes),
+      // Only link to the suggestion if they still bring that dish.
+      ...(target?.kind === 'new' && target.suggestionId && d === (target.dishName ?? '').slice(0, LIMITS.dish)
+        ? { suggestion_id: target.suggestionId }
+        : {}),
     };
     // Optimistic: close and celebrate immediately; the provider rolls back on failure.
     if (isNew) celebrate();
@@ -115,7 +119,7 @@ export function DishForm({
     <Sheet
       open={!!target}
       onClose={onClose}
-      title={editing ? 'Edit your dish' : target?.kind === 'new' && target.fromRecipe ? 'Claim your recipe' : target?.similarTo ? `Something like ${target.similarTo}` : 'Claim a dish'}
+      title={editing ? 'Edit your dish' : target?.kind === 'new' && target.fromRecipe ? 'Claim your recipe' : target?.kind === 'new' && target.fromIdea ? 'Bring this dish' : target?.similarTo ? `Something like ${target.similarTo}` : 'Claim a dish'}
       icon={<UtensilsCrossed className="size-5" />}
     >
       <form onSubmit={submit} noValidate>
@@ -145,7 +149,7 @@ export function DishForm({
             aria-invalid={!!errors.dish}
           />
         </Field>
-        {!editing && !(target?.kind === 'new' && target.fromRecipe) && (
+        {!editing && !(target?.kind === 'new' && (target.fromRecipe || target.fromIdea)) && (
           <button
             type="button"
             onClick={() => {

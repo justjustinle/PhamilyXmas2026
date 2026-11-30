@@ -91,7 +91,7 @@ export function Welcome({ onDone }: { onDone: (name: string) => void }) {
             style={{ animationDelay: '440ms' }}
           >
             <label htmlFor="welcome-name" className="mb-2 block text-base font-bold">
-              What should we call you?
+              What's your name?
             </label>
             <input
               id="welcome-name"
@@ -104,18 +104,14 @@ export function Welcome({ onDone }: { onDone: (name: string) => void }) {
               autoComplete="given-name"
               autoCapitalize="words"
               enterKeyHint="go"
-              placeholder="e.g. Auntie Mai"
+              placeholder="E.g. Vivien"
               aria-invalid={!!error}
-              aria-describedby={error ? 'welcome-error' : 'welcome-hint'}
+              aria-describedby={error ? 'welcome-error' : undefined}
               className="block min-h-12 w-full rounded-xl border border-white/20 bg-white/95 px-4 text-base text-pine-900 placeholder:text-pine-900/40 shadow-inner focus:border-candle-400 focus:ring-3 focus:ring-candle-400/40 focus:outline-none"
             />
-            {error ? (
+            {error && (
               <p id="welcome-error" role="alert" className="mt-2 text-sm font-semibold text-cranberry-300">
                 {error}
-              </p>
-            ) : (
-              <p id="welcome-hint" className="mt-2 text-sm text-snow/65">
-                No password, no sign-up. Just your name, so the family knows who's bringing what.
               </p>
             )}
             <button

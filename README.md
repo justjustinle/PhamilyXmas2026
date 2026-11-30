@@ -1,7 +1,7 @@
 # 🎄 Phamily Christmas Dinner 2026
 
 A cosy, real-time potluck sign-up page for the family WhatsApp group. Guests open
-the link, type their name, RSVP and claim a dish. No accounts, no passwords.
+the link, type their name (that's them signed up) and claim a dish. No accounts, no passwords.
 Every open phone updates instantly.
 
 **Stack:** React + Vite + TypeScript, Tailwind CSS 4, Lucide icons, Supabase
@@ -18,7 +18,7 @@ npm run dev
 ```
 
 Open http://localhost:5173. With no Supabase settings the app runs in **Demo
-Mode**: sample dishes and RSVPs (labelled "Sample"), saved in your browser
+Mode**: sample dishes, guests and suggestions (labelled "Sample"), saved in your browser
 only. Open a second tab to watch changes sync live. In Demo Mode any 4–8 digit
 PIN unlocks host mode, and the recipe helper uses its three built-in sample
 recipes.
@@ -33,11 +33,14 @@ recipes.
    near your family is fine; the free plan is plenty for 15 people.
 2. When it's ready, open **SQL Editor → New query**, paste the whole of
    [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
-   It creates the tables (`event_details`, `dishes`, `rsvps`, `hosts`,
-   `recovery_codes`, plus `host_pin_attempts` for rate limiting), indexes,
+   It creates the tables (`event_details`, `dishes`, `rsvps` (the guest
+   list), `dish_suggestions`, `hosts`, `recovery_codes`, plus
+   `host_pin_attempts` for rate limiting), indexes,
    Row Level Security policies, the RPC functions (`verify_host_pin`,
    `create_recovery_code`, `redeem_recovery_code`), adds the tables to Realtime,
    and seeds the event with the defaults. It is safe to run again.
+   (Projects created before 30 Nov 2026 only need
+   `supabase/migration-2026-11-30-suggestions.sql`.)
 3. **Turn on anonymous sign-ins:** **Authentication → Sign In / Providers →
    Allow anonymous sign-ins** → enable → **Save**.
    (Optional but recommended: **Authentication → Attack Protection → enable
@@ -136,9 +139,11 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
 | Thing | How |
 | --- | --- |
 | Welcome screen | First visit on a phone shows a snowy "Welcome!" screen asking only for a name (skipped when arriving via an edit link). "Not you?" in the header switches the name. |
+| Guest list | Signing up means you're coming: no RSVP statuses or +1s. "Who's signed up" lists everyone with how many dishes they've claimed. Guests can add dietary needs, or remove themselves with "I can't make it after all". |
+| Dish suggestions | "Need an idea?" shows dishes the family has suggested (`dish_suggestions` table; anyone can suggest, author or host can remove) plus classic ideas for courses still short. "I'll bring this" pre-fills the claim form; a claimed suggestion is hidden via `dishes.suggestion_id` and reappears if that dish is removed. |
 | Guest identity | On first visit the app calls `supabase.auth.signInAnonymously()`. Each browser gets a persistent user id; their name is remembered in localStorage. |
 | Permissions | RLS: anyone can read; signed-in (including anonymous) users can insert rows only with their own `user_id`; update and delete only where `user_id = auth.uid()` or the caller is in `hosts`. The UI hides buttons too, but the database is what enforces it. |
-| Device recovery | After a guest's first sign-up they're offered a private "edit link" (`/#recover=<code>`), sent to themselves via WhatsApp. Only a SHA-256 hash of the code is stored. Opening it on another phone calls `redeem_recovery_code`, which moves that guest's dishes, RSVP and host flag to the new device. |
+| Device recovery | After a guest's first sign-up they're offered a private "edit link" (`/#recover=<code>`), sent to themselves via WhatsApp. Only a SHA-256 hash of the code is stored. Opening it on another phone calls `redeem_recovery_code`, which moves that guest's dishes, guest-list entry and host flag to the new device. |
 | Real-time | Supabase Realtime `postgres_changes` on `dishes`, `rsvps` and `event_details`. The page also resyncs on reconnect and when a phone comes back to the tab. |
 | Optimistic UI | Changes appear instantly and are rolled back with a friendly message if the write fails. |
 | Host mode | Footer → **Host** → PIN → `verify_host_pin` RPC compares against Vault and inserts the caller into `hosts`. Hosts can edit event details, adjust targets, edit or remove anything, and copy or send a WhatsApp summary. |

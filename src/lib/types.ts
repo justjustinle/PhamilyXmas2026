@@ -18,8 +18,21 @@ export interface Dish {
   category: CategoryId;
   tags: TagId[];
   notes: string;
+  /** Set when the dish was claimed from a suggestion. */
+  suggestion_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DishSuggestion {
+  id: string;
+  user_id: string;
+  suggested_by: string;
+  dish_name: string;
+  category: CategoryId;
+  tags: TagId[];
+  note: string;
+  created_at: string;
 }
 
 export interface Rsvp {
@@ -44,7 +57,10 @@ export interface EventDetails {
   updated_at: string;
 }
 
-export type DishInput = Pick<Dish, 'guest_name' | 'dish_name' | 'category' | 'tags' | 'notes'>;
+export type DishInput = Pick<Dish, 'guest_name' | 'dish_name' | 'category' | 'tags' | 'notes'> & {
+  suggestion_id?: string | null;
+};
+export type SuggestionInput = Pick<DishSuggestion, 'suggested_by' | 'dish_name' | 'category' | 'tags' | 'note'>;
 export type RsvpInput = Pick<Rsvp, 'name' | 'status' | 'extra_people' | 'dietary'>;
 export type EventPatch = Partial<
   Pick<EventDetails, 'title' | 'event_time' | 'venue' | 'host_note' | 'category_targets'>
@@ -54,13 +70,15 @@ export interface Snapshot {
   event: EventDetails;
   dishes: Dish[];
   rsvps: Rsvp[];
+  suggestions: DishSuggestion[];
 }
 
 export type RowChange =
   | { table: 'dishes'; kind: 'upsert'; row: Dish }
   | { table: 'rsvps'; kind: 'upsert'; row: Rsvp }
   | { table: 'event_details'; kind: 'upsert'; row: EventDetails }
-  | { table: 'dishes' | 'rsvps' | 'event_details'; kind: 'delete'; id: string };
+  | { table: 'dish_suggestions'; kind: 'upsert'; row: DishSuggestion }
+  | { table: 'dishes' | 'rsvps' | 'event_details' | 'dish_suggestions'; kind: 'delete'; id: string };
 
 export type Connection = 'connecting' | 'live' | 'offline';
 
@@ -80,6 +98,8 @@ export interface Backend {
   deleteDish(id: string): Promise<void>;
   saveRsvp(rsvp: Rsvp, isNew: boolean): Promise<void>;
   deleteRsvp(id: string): Promise<void>;
+  saveSuggestion(s: DishSuggestion): Promise<void>;
+  deleteSuggestion(id: string): Promise<void>;
   updateEvent(patch: EventPatch): Promise<void>;
   verifyHostPin(pin: string): Promise<boolean>;
   leaveHost(): Promise<void>;

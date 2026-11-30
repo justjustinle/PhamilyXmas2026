@@ -1,167 +1,156 @@
 @import 'tailwindcss';
 
-@theme {
-  --font-display: 'Fraunces', ui-serif, Georgia, serif;
-  --font-sans: 'Nunito Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+/*
+ * Editorial holiday palette. Colours are CSS variables so dark mode
+ * ("candlelit") swaps them in one place; components just use paper / ink /
+ * wine / brass / rule.
+ */
+@theme inline {
+  --font-display: 'Cormorant Garamond', 'Cormorant', ui-serif, Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-snow: #fffdf8;
-
-  --color-pine-50: #eef7f2;
-  --color-pine-100: #d5ebde;
-  --color-pine-200: #a9d5bc;
-  --color-pine-300: #74b894;
-  --color-pine-400: #46966f;
-  --color-pine-500: #2b7853;
-  --color-pine-600: #1f5f41;
-  --color-pine-700: #194a34;
-  --color-pine-800: #143a29;
-  --color-pine-900: #0f291e;
-  --color-pine-950: #08170f;
-
-  --color-cranberry-50: #fef2f2;
-  --color-cranberry-100: #fee2e2;
-  --color-cranberry-200: #fecaca;
-  --color-cranberry-300: #fca5a5;
-  --color-cranberry-400: #f87171;
-  --color-cranberry-500: #e03131;
-  --color-cranberry-600: #c62222;
-  --color-cranberry-700: #b91c1c;
-  --color-cranberry-800: #991b1b;
-  --color-cranberry-900: #7f1d1d;
-
-  --color-candle-50: #fffbeb;
-  --color-candle-100: #fef3c7;
-  --color-candle-200: #fde68a;
-  --color-candle-300: #fcd34d;
-  --color-candle-400: #fbbf24;
-  --color-candle-500: #f59e0b;
-  --color-candle-600: #d97706;
-  --color-candle-700: #b45309;
-  --color-candle-800: #92400e;
-  --color-candle-900: #78350f;
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-wine: var(--wine);
+  --color-wine-btn: var(--wine-btn);
+  --color-wine-btn-hover: var(--wine-btn-hover);
+  --color-on-wine: var(--on-wine);
+  --color-brass: var(--brass);
+  --color-pine: var(--pine);
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  --paper: #faf7f2;
+  --paper-2: #f3ede4;
+  --ink: #231f20;
+  --ink-soft: #5c5552;
+  --ink-faint: #8c8580;
+  --rule: #d8d0c5;
+  --wine: #8b1e24;
+  --wine-btn: #8b1e24;
+  --wine-btn-hover: #741a1f;
+  --on-wine: #faf7f2;
+  --brass: #b8860b;
+  --pine: #2f4a3a;
   -webkit-tap-highlight-color: transparent;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    /* candlelit: warm umber paper, cream ink */
+    --paper: #17130f;
+    --paper-2: #211b16;
+    --ink: #f1eae0;
+    --ink-soft: #c9bfb3;
+    --ink-faint: #8f857b;
+    --rule: #3b332c;
+    --wine: #d9666c;
+    --wine-btn: #9e2a32;
+    --wine-btn-hover: #b3333c;
+    --on-wine: #fff8f0;
+    --brass: #d4a23a;
+    --pine: #8fb39b;
+  }
+}
+
 html {
-  background: #e7efe9;
+  background: var(--paper);
 }
 
 body {
   min-height: 100dvh;
   margin: 0;
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
-  color: var(--color-pine-900);
-  /* Frosted window light: cool sage at the top warming to candlelit cream. */
-  background:
-    radial-gradient(60rem 30rem at 50% 115%, rgb(245 158 11 / 0.16), transparent 70%),
-    radial-gradient(40rem 24rem at 100% 40%, rgb(185 28 28 / 0.06), transparent 70%),
-    linear-gradient(180deg, #e3ece6 0%, #f3eee3 55%, #f8efe0 100%);
-  background-attachment: fixed;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+  letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    background: #06120c;
-  }
-  body {
-    color: var(--color-snow);
-    background:
-      radial-gradient(60rem 30rem at 50% 115%, rgb(245 158 11 / 0.12), transparent 70%),
-      radial-gradient(40rem 24rem at 100% 40%, rgb(185 28 28 / 0.1), transparent 70%),
-      linear-gradient(180deg, #08170f 0%, #0a1d14 60%, #0d2219 100%);
-    background-attachment: fixed;
-  }
+::selection {
+  background: color-mix(in srgb, var(--brass) 30%, transparent);
 }
 
-/* Snow-white frosted glass cards */
-.frost {
-  background: rgb(255 255 255 / 0.78);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.7) inset,
-    0 10px 30px -12px rgb(15 41 30 / 0.25);
-  border: 1px solid rgb(255 255 255 / 0.65);
-}
-@media (prefers-color-scheme: dark) {
-  .frost {
-    background: rgb(15 41 30 / 0.62);
-    box-shadow:
-      0 1px 0 rgb(255 255 255 / 0.06) inset,
-      0 10px 30px -12px rgb(0 0 0 / 0.6);
-    border-color: rgb(255 255 255 / 0.08);
-  }
+/* Small caps label: the house style for every kicker and byline. */
+.smallcaps {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
-/* ---------- Animations (all switched off under reduced motion) ---------- */
+/* Dot leaders for menu-card rows */
+.leader {
+  flex: 1;
+  min-width: 1.5rem;
+  border-bottom: 1px dotted var(--rule);
+  transform: translateY(-0.3em);
+}
 
-.bulb {
-  animation: twinkle 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-}
-.bulb-halo {
-  animation: halo 2.4s ease-in-out infinite;
-  animation-delay: inherit;
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 1; }
-  45% { opacity: 0.45; }
-  55% { opacity: 0.55; }
-}
-@keyframes halo {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.05; }
-}
+/* ---------- Motion (all switched off under reduced motion) ---------- */
 
 .progress-fill {
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-
-.needy-hint {
-  animation: glow 2.6s ease-in-out infinite;
+.rise {
+  animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0); }
-  50% { box-shadow: 0 0 0 5px rgb(245 158 11 / 0.18); }
-}
-
-.card-in {
-  animation: card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-
-.count-pop {
-  animation: count-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes count-pop {
-  from { transform: scale(1.35); color: #fff; }
-  to { transform: scale(1); }
-}
-
-.sheet-in {
-  animation: sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes sheet-in {
-  from { transform: translateY(40px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
 .fade-in {
-  animation: fade-in 220ms ease-out;
+  animation: fade-in 260ms ease-out both;
 }
 @keyframes fade-in {
   from { opacity: 0; }
 }
-.toast-in {
-  animation: sheet-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+.sheet-in {
+  animation: sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.count-pop {
+  animation: count-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes count-pop {
+  from { transform: translateY(-4px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.flame {
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+  animation: flicker 2.8s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); opacity: 1; }
+  30% { transform: scale(0.96, 1.05) rotate(-2deg); opacity: 0.92; }
+  60% { transform: scale(1.03, 0.97) rotate(1.5deg); opacity: 1; }
+}
+.fleck {
+  position: absolute;
+  top: -2vh;
+  border-radius: 9999px;
+  background: var(--brass);
+  animation: fleck-fall linear infinite;
+  will-change: transform;
+}
+@keyframes fleck-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--drift), 52vh, 0); }
+  100% { transform: translate3d(0, 106vh, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -173,7 +162,8 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .bulb, .bulb-halo, .needy-hint { animation: none !important; }
+  .fleck { display: none; }
+  .flame, .rise { animation: none !important; opacity: 1; }
 }
 
 /* ---------- Print: only the recipe card ---------- */
@@ -187,50 +177,5 @@ body {
   .print-sheet .sheet-scroll { overflow: visible !important; padding: 0 !important; }
   .recipe-print, .recipe-print * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
   .recipe-print section, .recipe-print li { break-inside: avoid; }
-  .no-print, .snow-canvas { display: none !important; }
-}
-
-/* ---------- Welcome screen ---------- */
-.frost-dark {
-  background: rgb(255 255 255 / 0.08);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.6);
-}
-.welcome-flake {
-  color: #fff;
-  text-shadow: 0 0 8px rgb(255 255 255 / 0.6);
-  animation: flake-fall linear infinite;
-  will-change: transform;
-}
-@keyframes flake-fall {
-  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
-  50% { transform: translate3d(var(--drift), 50vh, 0) rotate(180deg); }
-  100% { transform: translate3d(0, 110vh, 0) rotate(360deg); }
-}
-.welcome-rise {
-  animation: welcome-rise 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes welcome-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-.welcome-bob {
-  animation: bob 3.2s ease-in-out infinite;
-}
-@keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-6px) rotate(3deg); }
-}
-.welcome-glow {
-  animation: glow-breathe 5s ease-in-out infinite;
-}
-@keyframes glow-breathe {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .welcome-flake { display: none; }
-  .welcome-rise, .welcome-bob, .welcome-glow { animation: none !important; opacity: 1; }
+  .no-print { display: none !important; }
 }

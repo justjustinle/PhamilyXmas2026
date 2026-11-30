@@ -1,4 +1,4 @@
-import { CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
 type Kind = 'success' | 'error' | 'info';
@@ -51,25 +51,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className={`toast-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-xl ring-1 ${
-              t.kind === 'error'
-                ? 'bg-cranberry-700 text-white ring-cranberry-900/30'
-                : 'bg-pine-900 text-snow ring-white/10 dark:bg-snow dark:text-pine-900'
+            className={`sheet-in pointer-events-auto flex w-full max-w-sm items-center gap-4 rounded-sm px-5 py-3.5 text-[0.875rem] shadow-[0_12px_40px_-16px_rgba(35,31,32,0.5)] ${
+              t.kind === 'error' ? 'bg-wine-btn text-on-wine' : 'bg-ink text-paper'
             }`}
           >
-            {t.kind === 'error' ? (
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            ) : (
-              <CircleCheck className="mt-0.5 size-4 shrink-0 text-candle-400 dark:text-pine-600" aria-hidden />
-            )}
             <span className="flex-1">{t.text}</span>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="-m-2 grid size-9 shrink-0 place-items-center rounded-full opacity-70 hover:opacity-100"
+              className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center opacity-60 hover:opacity-100"
               aria-label="Dismiss"
             >
-              <X className="size-4" />
+              <X className="size-4" strokeWidth={1.5} />
             </button>
           </div>
         ))}

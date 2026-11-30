@@ -24,7 +24,7 @@ create table if not exists public.event_details (
   host_note        text not null default 'Bring your dish ready to serve, plus a serving spoon.'
                      check (char_length(host_note) <= 280),
   category_targets jsonb not null default
-                     '{"starters":3,"mains":3,"sides":4,"desserts":3,"drinks":3}'::jsonb,
+                     '{"mains":3,"sides":4,"desserts":3,"drinks":3}'::jsonb,
   updated_at       timestamptz not null default now()
 );
 

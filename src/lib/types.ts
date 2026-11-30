@@ -1,4 +1,4 @@
-export type CategoryId = 'starters' | 'mains' | 'sides' | 'desserts' | 'drinks';
+export type CategoryId = 'mains' | 'sides' | 'desserts' | 'drinks';
 
 export type TagId =
   | 'vegetarian'

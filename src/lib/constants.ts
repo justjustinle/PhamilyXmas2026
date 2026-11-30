@@ -5,9 +5,7 @@ import {
   Leaf,
   Martini,
   MilkOff,
-  Nut,
   Salad,
-  Soup,
   Sprout,
   WheatOff,
   Wine,
@@ -18,6 +16,7 @@ export interface CategoryMeta {
   id: CategoryId;
   label: string;
   short: string;
+  numeral: string;
   emoji: string;
   icon: LucideIcon;
   empty: string;
@@ -25,15 +24,8 @@ export interface CategoryMeta {
 
 export const CATEGORIES: CategoryMeta[] = [
   {
-    id: 'starters',
-    label: 'Nibbles & Starters',
-    short: 'Starters',
-    emoji: '🥟',
-    icon: Soup,
-    empty: 'No nibbles yet. Someone save us from hangry cousins.',
-  },
-  {
     id: 'mains',
+    numeral: 'I',
     label: 'Mains',
     short: 'Mains',
     emoji: '🍗',
@@ -42,6 +34,7 @@ export const CATEGORIES: CategoryMeta[] = [
   },
   {
     id: 'sides',
+    numeral: 'II',
     label: 'Sides & Salads',
     short: 'Sides',
     emoji: '🥗',
@@ -50,6 +43,7 @@ export const CATEGORIES: CategoryMeta[] = [
   },
   {
     id: 'desserts',
+    numeral: 'III',
     label: 'Desserts',
     short: 'Desserts',
     emoji: '🍰',
@@ -58,6 +52,7 @@ export const CATEGORIES: CategoryMeta[] = [
   },
   {
     id: 'drinks',
+    numeral: 'IV',
     label: 'Drinks',
     short: 'Drinks',
     emoji: '🍷',
@@ -106,13 +101,6 @@ export const TAGS: TagMeta[] = [
     badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
   },
   {
-    id: 'contains_nuts',
-    label: 'Contains Nuts',
-    icon: Nut,
-    badge: 'bg-cranberry-700 text-white dark:bg-cranberry-600',
-    warning: true,
-  },
-  {
     id: 'contains_alcohol',
     label: 'Contains Alcohol',
     icon: Martini,
@@ -134,7 +122,6 @@ export const LIMITS = {
 } as const;
 
 export const DEFAULT_TARGETS: Record<CategoryId, number> = {
-  starters: 3,
   mains: 3,
   sides: 4,
   desserts: 3,

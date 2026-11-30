@@ -1,8 +1,7 @@
-import { FlaskConical, KeyRound, Lightbulb, Link2, RotateCcw, Share2, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryBalance } from './components/CategoryBalance';
 import { DishForm, type DishFormTarget } from './components/DishForm';
-import { DietaryPanel, GuestList } from './components/Guests';
+import { GuestList } from './components/Guests';
 import { Header } from './components/Header';
 import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components/Host';
 import { MenuBoard } from './components/MenuBoard';
@@ -10,9 +9,9 @@ import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant'
 import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
 import { IdeasBoard, SuggestForm } from './components/Ideas';
-import { Snow } from './components/Snow';
 import { Welcome } from './components/Welcome';
-import { Button, Sheet } from './components/ui';
+import { Button, Divider, Sheet } from './components/ui';
+import { Sprig } from './components/Ornaments';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
 import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
 import { initialRecoveryCode, usePotluck } from './state/potluck';
@@ -51,10 +50,6 @@ export default function App() {
   }, [p.phase, welcomed]);
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
-  const openMyDetails = () => {
-    setGuestEditing(p.myRsvp);
-    setGuestOpen(true);
-  };
   const scrollToIdeas = () =>
     document.getElementById('ideas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -97,7 +92,7 @@ export default function App() {
             setWelcomed(true);
             window.scrollTo(0, 0);
             celebrate();
-            toast.success(`Lovely to have you, ${name}! 🎄`);
+            toast.success(`Lovely to have you, ${name}.`);
           }}
         />
       </>
@@ -106,11 +101,14 @@ export default function App() {
 
   if (p.phase === 'error') {
     return (
-      <main className="grid min-h-dvh place-items-center p-6 text-center">
-        <div className="frost max-w-sm rounded-3xl p-6">
-          <p className="font-display mb-2 text-2xl text-pine-900 dark:text-snow">The oven's not quite warm yet</p>
-          <p className="mb-4 text-pine-900/70 dark:text-snow/70">{p.error}</p>
-          <Button onClick={() => window.location.reload()}>Try again</Button>
+      <main className="grid min-h-dvh place-items-center px-8 text-center">
+        <div className="max-w-sm">
+          <Sprig className="mx-auto h-6 w-20 text-pine" />
+          <p className="font-display mt-6 text-[2rem] leading-tight text-ink">The oven isn't quite warm yet</p>
+          <p className="mt-3 mb-8 text-[0.9375rem] text-ink-soft">{p.error}</p>
+          <Button arrow onClick={() => window.location.reload()}>
+            Try again
+          </Button>
         </div>
       </main>
     );
@@ -118,25 +116,25 @@ export default function App() {
 
   return (
     <>
-      <Snow />
       {p.mode === 'demo' && (
-        <div className="relative z-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-candle-500 px-4 py-2 text-center text-sm font-bold text-pine-950">
-          <span className="inline-flex items-center gap-1.5">
-            <FlaskConical className="size-4" aria-hidden /> Demo mode: sample data, saved only in this browser
-          </span>
+        <p className="border-b border-rule px-6 py-2.5 text-center text-[0.8125rem] text-ink-soft">
+          <span className="font-display text-[1rem] italic">Demo mode</span> · sample guests, saved in this browser only
           {p.resetDemo && (
-            <button
-              type="button"
-              onClick={() => {
-                p.resetDemo!();
-                toast.info('Sample data restored.');
-              }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-pine-950/10 px-2.5 hover:bg-pine-950/20"
-            >
-              <RotateCcw className="size-3.5" aria-hidden /> Reset
-            </button>
+            <>
+              {' · '}
+              <button
+                type="button"
+                onClick={() => {
+                  p.resetDemo!();
+                  toast.info('Sample data restored.');
+                }}
+                className="min-h-8 underline decoration-rule underline-offset-4 hover:text-wine"
+              >
+                reset
+              </button>
+            </>
           )}
-        </div>
+        </p>
       )}
 
       <Header
@@ -151,13 +149,16 @@ export default function App() {
         }}
       />
 
-      <main className="relative z-10 mx-auto max-w-3xl space-y-4 px-3 pt-4 pb-28 sm:space-y-5 sm:px-6 sm:pt-6">
+      <main className="relative z-10 mx-auto max-w-2xl px-6 pb-32">
         {p.isHost && <HostBar onEditEvent={() => setEventOpen(true)} onTargets={() => setTargetsOpen(true)} />}
         {p.phase === 'loading' ? (
-          <LoadingCards />
+          <p className="font-display py-24 text-center text-[1.4rem] text-ink-faint italic" aria-busy="true">
+            Setting the table…
+          </p>
         ) : (
-          <>
+          <div className="space-y-20 pt-14">
             <CategoryBalance onClaim={claim} />
+            <Divider />
             <GuestList
               onJoin={() => {
                 store.remove(KEYS.notComing);
@@ -170,6 +171,7 @@ export default function App() {
                 setGuestOpen(true);
               }}
             />
+            <Divider />
             <IdeasBoard
               onSuggest={() => setSuggestOpen(true)}
               onPick={(i) =>
@@ -190,54 +192,55 @@ export default function App() {
                 setRecipeOpen(true);
               }}
             />
+            <Divider />
             <MenuBoard
               onClaim={claim}
               onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
               onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
               onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
-            <DietaryPanel onAdd={openMyDetails} />
-          </>
+          </div>
         )}
 
-        <footer className="relative z-10 pt-4 pb-2 text-center">
-          <a
-            href={whatsappLink(inviteMessage(p.event))}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mx-auto mb-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#1f8f4e] px-6 text-base font-extrabold text-white shadow-lg transition hover:bg-[#1a7a43]"
+        <footer className="mt-24 text-center">
+          <Divider className="mx-auto max-w-xs" />
+          <Button
+            variant="secondary"
+            arrow
+            className="mt-12"
+            onClick={() => window.open(whatsappLink(inviteMessage(p.event)), '_blank', 'noopener')}
           >
-            <Share2 className="size-5" aria-hidden /> Share to WhatsApp
-          </a>
-          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm font-bold text-pine-900/65 dark:text-snow/65">
+            Share on WhatsApp
+          </Button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
             {(p.myRsvp || p.dishes.some((d) => d.user_id === p.userId)) && (
-              <button type="button" onClick={() => setRecoveryOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 hover:bg-pine-900/5 dark:hover:bg-white/10">
-                <Link2 className="size-4" aria-hidden /> My edit link
+              <button type="button" onClick={() => setRecoveryOpen(true)} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
+                My edit link
               </button>
             )}
             {!p.isHost && (
-              <button type="button" onClick={() => setPinOpen(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 hover:bg-pine-900/5 dark:hover:bg-white/10">
-                <KeyRound className="size-4" aria-hidden /> Host
+              <button type="button" onClick={() => setPinOpen(true)} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
+                Host
               </button>
             )}
           </div>
-          <p className="font-display mt-3 text-pine-900/55 italic dark:text-snow/50">Made with love for the Phamily 🎄</p>
+          <p className="font-display mt-10 text-[1.25rem] text-ink-faint italic">With love, the Phamily</p>
         </footer>
       </main>
 
       {/* Sticky one-tap actions on phones once the header scrolls away */}
       <div
-        className={`fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 transition duration-300 sm:hidden ${
+        className={`fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-paper/95 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm transition duration-300 sm:hidden ${
           showDock ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0'
         }`}
         aria-hidden={!showDock}
       >
-        <div className="frost mx-auto grid max-w-md grid-cols-2 gap-2 rounded-2xl p-2 shadow-2xl">
-          <Button tabIndex={showDock ? 0 : -1} onClick={() => claim()}>
-            <UtensilsCrossed className="size-4" aria-hidden /> Claim a dish
+        <div className="mx-auto flex max-w-md items-center gap-5">
+          <Button tabIndex={showDock ? 0 : -1} arrow onClick={() => claim()} className="flex-1">
+            Claim a dish
           </Button>
-          <Button tabIndex={showDock ? 0 : -1} variant="gold" onClick={scrollToIdeas}>
-            <Lightbulb className="size-4" aria-hidden /> Need an idea?
+          <Button tabIndex={showDock ? 0 : -1} variant="link" onClick={scrollToIdeas} className="shrink-0">
+            An idea?
           </Button>
         </div>
       </div>
@@ -246,7 +249,7 @@ export default function App() {
         target={dishTarget}
         onClose={() => setDishTarget(null)}
         onSaved={(isNew) => {
-          toast.success(isNew ? 'Dish claimed! Thank you 🎄' : 'Dish updated.');
+          toast.success(isNew ? 'Claimed. Thank you.' : 'Saved.');
           afterSave(isNew);
         }}
         onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
@@ -279,62 +282,37 @@ export default function App() {
       <Sheet
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm?.kind === 'rsvp' ? (confirm.rsvp.user_id === p.userId ? "Can't make it?" : 'Remove from guest list?') : 'Remove this dish?'}
-        icon={<Trash2 className="size-5" />}
+        kicker={confirm?.kind === 'dish' ? 'The menu' : 'The guest list'}
+        title={confirm?.kind === 'rsvp' ? (confirm.rsvp.user_id === p.userId ? "Can't make it?" : 'Remove this guest?') : 'Remove this dish?'}
       >
-        <p className="mb-5 text-[15px] text-pine-900/80 dark:text-snow/80">
-          {confirm?.kind === 'dish' && (
-            <>
-              <strong>{confirm.dish.dish_name}</strong> from {confirm.dish.guest_name} will disappear from everyone's menu.
-            </>
-          )}
-          {confirm?.kind === 'rsvp' && (
-            <>
-              {confirm.rsvp.user_id === p.userId ? (
-                <>You'll be taken off the guest list. Your dishes stay on the menu unless you remove them too.</>
-              ) : (
-                <>
-                  <strong>{confirm.rsvp.name}</strong> will be removed from the guest list.
-                </>
-              )}
-            </>
-          )}
+        <p className="font-display mb-9 text-[1.25rem] leading-snug text-ink-soft italic">
+          {confirm?.kind === 'dish' && <>{confirm.dish.dish_name} will come off everyone's menu.</>}
+          {confirm?.kind === 'rsvp' &&
+            (confirm.rsvp.user_id === p.userId
+              ? "You'll be taken off the guest list. Your dishes stay on the menu."
+              : `${confirm.rsvp.name} will come off the guest list.`)}
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => setConfirm(null)}>
+        <Button
+          className="w-full"
+          onClick={async () => {
+            const c = confirm;
+            setConfirm(null);
+            if (!c) return;
+            const self = c.kind === 'rsvp' && c.rsvp.user_id === p.userId;
+            if (self) store.set(KEYS.notComing, '1');
+            const ok = c.kind === 'dish' ? await p.deleteDish(c.dish) : await p.deleteRsvp(c.rsvp);
+            if (!ok && self) store.remove(KEYS.notComing);
+            if (ok) toast.info('Removed.');
+          }}
+        >
+          Remove
+        </Button>
+        <div className="mt-3 text-center">
+          <Button variant="link" onClick={() => setConfirm(null)}>
             Keep it
-          </Button>
-          <Button
-            onClick={async () => {
-              const c = confirm;
-              setConfirm(null);
-              if (!c) return;
-              const self = c.kind === 'rsvp' && c.rsvp.user_id === p.userId;
-              if (self) store.set(KEYS.notComing, '1');
-              const ok = c.kind === 'dish' ? await p.deleteDish(c.dish) : await p.deleteRsvp(c.rsvp);
-              if (!ok && self) store.remove(KEYS.notComing);
-              if (ok) toast.info('Removed.');
-            }}
-          >
-            <Trash2 className="size-4" aria-hidden /> Remove
           </Button>
         </div>
       </Sheet>
     </>
-  );
-}
-
-function LoadingCards() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading">
-      {[0, 1].map((i) => (
-        <div key={i} className="frost rounded-3xl p-5">
-          <div className="mb-4 h-6 w-48 animate-pulse rounded-full bg-pine-900/10 motion-reduce:animate-none dark:bg-white/10" />
-          {[0, 1, 2].map((j) => (
-            <div key={j} className="mb-3 h-3 animate-pulse rounded-full bg-pine-900/8 motion-reduce:animate-none dark:bg-white/10" />
-          ))}
-        </div>
-      ))}
-    </div>
   );
 }

@@ -1,23 +1,26 @@
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Sprig } from './Ornaments';
 
-/** Bottom sheet on phones, centred dialog on larger screens. */
+/** Bottom sheet on phones, centred panel on larger screens. Paper, hairline, no chrome. */
 export function Sheet({
   open,
   onClose,
   title,
-  icon,
+  kicker,
   children,
   printable,
   wide,
 }: {
-  printable?: boolean;
-  wide?: boolean;
   open: boolean;
   onClose: () => void;
   title: string;
-  icon?: ReactNode;
+  kicker?: string;
   children: ReactNode;
+  printable?: boolean;
+  wide?: boolean;
+  /** @deprecated icons are no longer shown in sheet headers */
+  icon?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -48,7 +51,6 @@ export function Sheet({
       }
     };
     document.addEventListener('keydown', onKey);
-    // Focus the panel itself (not an input) so the phone keyboard doesn't pop up unasked.
     requestAnimationFrame(() => panel.current?.focus());
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -59,32 +61,35 @@ export function Sheet({
 
   if (!open) return null;
   return (
-    <div className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 ${printable ? 'print-sheet' : ''}`}>
-      <div className="fade-in absolute inset-0 bg-pine-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
+    <div className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-8 ${printable ? 'print-sheet' : ''}`}>
+      <div className="fade-in absolute inset-0 bg-ink/35" onClick={onClose} aria-hidden />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-snow shadow-2xl outline-none ring-1 ring-black/5 ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} sm:rounded-3xl dark:bg-pine-900 dark:ring-white/10`}
+        className={`sheet-in relative flex max-h-[94dvh] w-full flex-col overflow-hidden border-t border-rule bg-paper shadow-[0_-20px_60px_-30px_rgba(35,31,32,0.45)] outline-none sm:rounded-sm sm:border ${
+          wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'
+        }`}
       >
-        <div className="sheet-head flex items-center gap-3 border-b border-pine-900/10 px-5 pt-4 pb-3 dark:border-white/10">
-          <span className="mx-auto mb-1 block h-1 w-10 rounded-full bg-pine-900/15 sm:hidden dark:bg-white/20 absolute top-2 left-1/2 -translate-x-1/2" aria-hidden />
-          {icon && <span className="text-cranberry-700 dark:text-candle-400">{icon}</span>}
-          <h2 id={titleId} className="font-display flex-1 text-xl font-semibold text-pine-900 dark:text-snow">
-            {title}
-          </h2>
+        <div className="sheet-head flex items-start gap-4 px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
+          <div className="min-w-0 flex-1">
+            {kicker && <p className="smallcaps mb-1.5 text-brass">{kicker}</p>}
+            <h2 id={titleId} className="font-display text-[1.9rem] leading-[1.05] font-medium text-ink">
+              {title}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="-mr-2 grid size-11 place-items-center rounded-full text-pine-900/60 transition hover:bg-pine-900/5 hover:text-pine-900 dark:text-snow/70 dark:hover:bg-white/10 dark:hover:text-snow"
+            className="-mt-1 -mr-3 grid size-11 shrink-0 place-items-center text-ink-soft transition-colors hover:text-wine"
             aria-label="Close"
           >
-            <X className="size-5" />
+            <X className="size-5" strokeWidth={1.5} />
           </button>
         </div>
-        <div className="sheet-scroll overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="sheet-scroll overflow-y-auto overscroll-contain px-6 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:px-8">
           {children}
         </div>
       </div>
@@ -110,21 +115,21 @@ export function Field({
   htmlFor?: string;
 }) {
   return (
-    <div className="mb-4">
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-sm font-bold text-pine-900 dark:text-snow">
+    <div className="mb-7">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <label htmlFor={htmlFor} className="smallcaps text-ink-soft">
           {label}
-          {hint && <span className="ml-1 font-normal text-pine-900/55 dark:text-snow/60">{hint}</span>}
+          {hint && <span className="ml-2 font-medium tracking-normal text-ink-faint normal-case">{hint}</span>}
         </label>
         {max != null && count != null && count > max * 0.7 && (
-          <span className={`text-xs tabular-nums ${count > max ? 'text-cranberry-700 dark:text-cranberry-300' : 'text-pine-900/50 dark:text-snow/50'}`}>
+          <span className={`text-xs tabular-nums ${count > max ? 'text-wine' : 'text-ink-faint'}`}>
             {count}/{max}
           </span>
         )}
       </div>
       {children}
       {error && (
-        <p role="alert" className="mt-1.5 text-sm font-semibold text-cranberry-700 dark:text-cranberry-300">
+        <p role="alert" className="mt-2 text-sm text-wine">
           {error}
         </p>
       )}
@@ -132,52 +137,124 @@ export function Field({
   );
 }
 
+/** Underline-only input: razor-thin rule that warms to brass on focus. */
 export const inputClass =
-  'block w-full min-h-11 rounded-xl border border-pine-900/15 bg-white px-3.5 py-2.5 text-base text-pine-900 placeholder:text-pine-900/35 shadow-sm transition focus:border-candle-500 focus:outline-none focus:ring-3 focus:ring-candle-500/30 dark:border-white/15 dark:bg-pine-950/60 dark:text-snow dark:placeholder:text-snow/35';
+  'block w-full min-h-11 rounded-none border-0 border-b border-rule bg-transparent px-0 py-2 text-base text-ink placeholder:text-ink-faint transition-colors duration-300 focus:border-brass focus:outline-none focus:ring-0';
 
 export function Button({
   variant = 'primary',
+  arrow,
   className = '',
+  children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'gold' | 'ghost' | 'danger' | 'outline';
+  variant?: 'primary' | 'secondary' | 'link' | 'danger';
+  arrow?: boolean;
 }) {
   const styles = {
     primary:
-      'bg-cranberry-700 text-white shadow-md shadow-cranberry-900/20 hover:bg-cranberry-800 active:bg-cranberry-900',
-    gold: 'bg-candle-500 text-pine-950 shadow-md shadow-candle-700/20 hover:bg-candle-400 active:bg-candle-600',
-    ghost:
-      'text-pine-900 hover:bg-pine-900/5 dark:text-snow dark:hover:bg-white/10',
-    outline:
-      'border border-pine-900/15 bg-white/70 text-pine-900 hover:bg-white dark:border-white/15 dark:bg-white/5 dark:text-snow dark:hover:bg-white/10',
-    danger:
-      'text-cranberry-700 hover:bg-cranberry-50 dark:text-cranberry-300 dark:hover:bg-cranberry-900/30',
+      'min-h-12 rounded-sm bg-wine-btn px-6 text-on-wine hover:bg-wine-btn-hover tracking-[0.06em] text-[0.8125rem] uppercase font-semibold',
+    secondary:
+      'min-h-12 rounded-sm border border-rule px-6 text-ink hover:border-ink tracking-[0.06em] text-[0.8125rem] uppercase font-semibold',
+    link: 'min-h-11 px-0 text-ink underline decoration-rule decoration-1 underline-offset-[6px] hover:decoration-wine hover:text-wine text-[0.9375rem]',
+    danger: 'min-h-11 px-0 text-wine underline decoration-wine/30 underline-offset-[6px] hover:decoration-wine text-[0.9375rem]',
   }[variant];
   return (
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] font-bold transition duration-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-candle-500/50 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.98] ${styles} ${className}`}
-    />
+      className={`group inline-flex items-center justify-center gap-3 transition-colors duration-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-brass disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+    >
+      {children}
+      {arrow && (
+        <ArrowRight
+          className="size-4 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none"
+          strokeWidth={1.75}
+          aria-hidden
+        />
+      )}
+    </button>
   );
 }
 
-export function Card({ className = '', children, id }: { className?: string; children: ReactNode; id?: string }) {
+/** A page section: no box, just breathing room and a hairline above. */
+export function Section({
+  id,
+  numeral,
+  title,
+  aside,
+  children,
+  className = '',
+}: {
+  id?: string;
+  numeral?: string;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section id={id} className={`frost relative z-10 rounded-3xl p-4 sm:p-6 ${className}`}>
+    <section id={id} className={`scroll-mt-6 ${className}`}>
+      <div className="mb-8 flex items-end justify-between gap-4">
+        <h2 className="font-display text-[2.1rem] leading-none font-medium text-ink sm:text-[2.6rem]">
+          {numeral && <span className="mr-3 align-[0.35em] text-base font-normal text-brass not-italic">{numeral}</span>}
+          {title}
+        </h2>
+        {aside}
+      </div>
       {children}
     </section>
   );
 }
 
-export function SectionTitle({ icon, children, aside }: { icon: ReactNode; children: ReactNode; aside?: ReactNode }) {
+/** Ornamental divider: hairline, sprig, hairline. */
+export function Divider({ className = '' }: { className?: string }) {
   return (
-    <div className="mb-4 flex items-center gap-2.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-cranberry-700/10 text-cranberry-700 dark:bg-candle-500/15 dark:text-candle-400">
-        {icon}
-      </span>
-      <h2 className="font-display flex-1 text-xl font-semibold text-pine-900 sm:text-2xl dark:text-snow">{children}</h2>
-      {aside}
+    <div className={`flex items-center gap-5 text-rule ${className}`} aria-hidden>
+      <span className="h-px flex-1 bg-rule" />
+      <Sprig className="h-5 w-16 text-pine" />
+      <span className="h-px flex-1 bg-rule" />
     </div>
+  );
+}
+
+/** Square hairline checkbox-style toggle used for dietary tags and filters. */
+export function Toggle({
+  checked,
+  onClick,
+  children,
+  tone = 'ink',
+  role = 'checkbox',
+}: {
+  checked: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  tone?: 'ink' | 'wine';
+  role?: 'checkbox' | 'radio';
+}) {
+  return (
+    <button
+      type="button"
+      role={role}
+      aria-checked={checked}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center gap-2.5 text-[0.9375rem] transition-colors ${
+        checked ? (tone === 'wine' ? 'text-wine' : 'text-ink') : 'text-ink-soft hover:text-ink'
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`grid size-4 place-items-center border transition-colors ${
+          checked ? (tone === 'wine' ? 'border-wine bg-wine' : 'border-ink bg-ink') : 'border-rule'
+        }`}
+      >
+        {checked && (
+          <svg viewBox="0 0 12 12" className="size-2.5 text-paper" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M2.5 6.2 5 8.5l4.5-5" />
+          </svg>
+        )}
+      </span>
+      {children}
+    </button>
   );
 }

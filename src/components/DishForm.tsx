@@ -1,16 +1,27 @@
-import { Check, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { CATEGORIES, LIMITS, TAGS } from '../lib/constants';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CATEGORIES, LIMITS, TAGS, TAG_BY_ID } from '../lib/constants';
 import { celebrate } from '../lib/motion';
+import { similarDishes } from '../lib/similar';
 import type { CategoryId, Dish, TagId } from '../lib/types';
 import { KEYS, store } from '../lib/util';
 import { usePotluck } from '../state/potluck';
-import { Button, Field, Sheet, inputClass } from './ui';
+import { Button, Field, Sheet, Toggle, inputClass } from './ui';
 
 export type DishFormTarget =
-  | { kind: 'new'; category?: CategoryId; tags?: TagId[]; similarTo?: string; dishName?: string; notes?: string; fromRecipe?: boolean; fromIdea?: boolean; suggestionId?: string }
+  | {
+      kind: 'new';
+      category?: CategoryId;
+      tags?: TagId[];
+      similarTo?: string;
+      dishName?: string;
+      notes?: string;
+      fromRecipe?: boolean;
+      fromIdea?: boolean;
+      suggestionId?: string;
+    }
   | { kind: 'edit'; dish: Dish };
 
+/** Claim (or edit) a dish. The guest's name comes from their sign-up, so there is no name field. */
 export function DishForm({
   target,
   onClose,
@@ -24,32 +35,28 @@ export function DishForm({
   onSaved: (isNew: boolean) => void;
   onDelete: (d: Dish) => void;
 }) {
-  const { saveDish, dishes, event } = usePotluck();
-  const [name, setName] = useState('');
+  const { saveDish, dishes, rsvps, event, myRsvp } = usePotluck();
   const [dish, setDish] = useState('');
-  const [category, setCategory] = useState<CategoryId>('starters');
+  const [category, setCategory] = useState<CategoryId>('mains');
   const [tags, setTags] = useState<TagId[]>([]);
   const [notes, setNotes] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; dish?: string }>({});
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmSimilar, setConfirmSimilar] = useState(false);
 
-  // Reset the form each time it opens.
   useEffect(() => {
     if (!target) return;
-    setErrors({});
-    setBusy(false);
+    setError('');
+    setConfirmSimilar(false);
     if (target.kind === 'edit') {
       const d = target.dish;
-      setName(d.guest_name);
       setDish(d.dish_name);
       setCategory(d.category);
-      setTags(d.tags);
+      setTags(d.tags.filter((t) => TAG_BY_ID[t]));
       setNotes(d.notes);
     } else {
-      setName(store.get(KEYS.name) ?? '');
       setDish((target.dishName ?? '').slice(0, LIMITS.dish));
       setCategory(target.category ?? suggestCategory());
-      setTags(target.tags ?? []);
+      setTags((target.tags ?? []).filter((t) => TAG_BY_ID[t]));
       setNotes((target.notes ?? '').slice(0, LIMITS.notes));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +66,7 @@ export function DishForm({
     const counts: Record<string, number> = {};
     for (const d of dishes) counts[d.category] = (counts[d.category] ?? 0) + 1;
     const t = event.category_targets;
-    let best: CategoryId = 'starters';
+    let best: CategoryId = 'mains';
     let ratio = Infinity;
     for (const c of CATEGORIES) {
       const r = (counts[c.id] ?? 0) / Math.max(1, t?.[c.id] ?? 1);
@@ -71,43 +78,49 @@ export function DishForm({
     return best;
   }
 
+  const editingId = target?.kind === 'edit' ? target.dish.id : undefined;
+  const lookalikes = useMemo(() => similarDishes(dish, dishes, editingId), [dish, dishes, editingId]);
+  const ownerName = (d: Dish) => rsvps.find((r) => r.user_id === d.user_id)?.name ?? d.guest_name;
+  const lookalikeText = lookalikes
+    .slice(0, 2)
+    .map((d) => `${ownerName(d)} is already bringing ${d.dish_name}`)
+    .join('; ');
+
   function toggleTag(id: TagId) {
     setTags((cur) => {
       if (cur.includes(id)) return cur.filter((t) => t !== id);
       const next = [...cur, id];
-      // Vegan implies vegetarian and dairy-free.
-      if (id === 'vegan') for (const t of ['vegetarian', 'dairy_free'] as TagId[]) if (!next.includes(t)) next.push(t);
+      if (id === 'vegan' && !next.includes('vegetarian')) next.push('vegetarian');
       return next;
     });
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const n = name.trim().replace(/\s+/g, ' ');
     const d = dish.trim().replace(/\s+/g, ' ');
-    const errs: typeof errors = {};
-    if (!n) errs.name = 'Please add your name so everyone knows who is bringing it.';
-    else if (n.length > LIMITS.name) errs.name = `Keep it under ${LIMITS.name} characters.`;
-    if (!d) errs.dish = 'What are you bringing?';
-    else if (d.length > LIMITS.dish) errs.dish = `Keep it under ${LIMITS.dish} characters.`;
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (!d) return setError('What are you bringing?');
+    if (d.length > LIMITS.dish) return setError(`Keep it under ${LIMITS.dish} characters.`);
+    // Too close to something already on the menu? Ask once before saving.
+    if (lookalikes.length && !confirmSimilar) {
+      setConfirmSimilar(true);
+      return;
+    }
 
-    setBusy(true);
     const isNew = target?.kind !== 'edit';
+    const guestName =
+      target?.kind === 'edit'
+        ? target.dish.guest_name
+        : (myRsvp?.name || store.get(KEYS.name) || 'A guest').slice(0, LIMITS.name);
     const order = TAGS.map((t) => t.id);
     const input = {
-      guest_name: n,
+      guest_name: guestName,
       dish_name: d,
       category,
       tags: [...tags].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
       notes: notes.trim().slice(0, LIMITS.notes),
-      // Only link to the suggestion if they still bring that dish.
-      ...(target?.kind === 'new' && target.suggestionId && d === (target.dishName ?? '').slice(0, LIMITS.dish)
-        ? { suggestion_id: target.suggestionId }
-        : {}),
+      // Claiming from a request always takes it off the "Need an idea?" list.
+      ...(target?.kind === 'new' && target.suggestionId ? { suggestion_id: target.suggestionId } : {}),
     };
-    // Optimistic: close and celebrate immediately; the provider rolls back on failure.
     if (isNew) celebrate();
     onClose();
     const ok = await saveDish(input, target?.kind === 'edit' ? target.dish : undefined);
@@ -115,112 +128,99 @@ export function DishForm({
   }
 
   const editing = target?.kind === 'edit';
+  const title = editing
+    ? 'Edit your dish'
+    : target?.kind === 'new' && (target.fromRecipe || target.fromIdea)
+      ? 'Bring this dish'
+      : target?.similarTo
+        ? 'Something similar'
+        : 'Claim a dish';
+
   return (
-    <Sheet
-      open={!!target}
-      onClose={onClose}
-      title={editing ? 'Edit your dish' : target?.kind === 'new' && target.fromRecipe ? 'Claim your recipe' : target?.kind === 'new' && target.fromIdea ? 'Bring this dish' : target?.similarTo ? `Something like ${target.similarTo}` : 'Claim a dish'}
-      icon={<UtensilsCrossed className="size-5" />}
-    >
-      <form onSubmit={submit} noValidate>
-        <Field label="Your name" htmlFor="dish-guest" error={errors.name} count={name.length} max={LIMITS.name}>
-          <input
-            id="dish-guest"
-            className={inputClass}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={LIMITS.name}
-            autoComplete="given-name"
-            enterKeyHint="next"
-            placeholder="e.g. Auntie Mai"
-            aria-invalid={!!errors.name}
-          />
-        </Field>
-        <Field label="Dish" htmlFor="dish-name" error={errors.dish} count={dish.length} max={LIMITS.dish}>
+    <Sheet open={!!target} onClose={onClose} kicker={editing ? 'The menu' : 'For the table'} title={title}>
+      <form onSubmit={submit} noValidate className="pt-2">
+        <Field label="Your dish" htmlFor="dish-name" error={error} count={dish.length} max={LIMITS.dish}>
           <input
             id="dish-name"
-            className={inputClass}
+            className={`${inputClass} font-display !text-[1.5rem]`}
             value={dish}
-            onChange={(e) => setDish(e.target.value)}
+            onChange={(e) => {
+              setDish(e.target.value);
+              setConfirmSimilar(false);
+              if (error) setError('');
+            }}
             maxLength={LIMITS.dish}
             autoComplete="off"
             enterKeyHint="next"
-            placeholder="e.g. Garlic butter prawns"
-            aria-invalid={!!errors.dish}
+            placeholder="E.g. Garlic butter prawns"
+            aria-invalid={!!error}
+            aria-describedby={lookalikes.length ? 'dish-similar' : undefined}
           />
+          {lookalikes.length > 0 && (
+            <p
+              id="dish-similar"
+              role={confirmSimilar ? 'alert' : undefined}
+              className="font-display mt-2.5 text-[1.1rem] leading-snug text-wine italic"
+            >
+              {confirmSimilar ? `Are you sure? ${lookalikeText}.` : `Heads up: ${lookalikeText}.`}
+            </p>
+          )}
+          {!editing && !(target?.kind === 'new' && (target.fromRecipe || target.fromIdea)) && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onRecipeHelp(dish.trim());
+              }}
+              className="mt-2 min-h-11 text-[0.8125rem] text-ink-soft underline decoration-rule underline-offset-4 hover:text-wine"
+            >
+              Cooking for a crowd? Scale a recipe
+            </button>
+          )}
         </Field>
-        {!editing && !(target?.kind === 'new' && (target.fromRecipe || target.fromIdea)) && (
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onRecipeHelp(dish.trim());
-            }}
-            className="-mt-2 mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-1 text-sm font-bold text-cranberry-700 hover:underline dark:text-candle-400"
-          >
-            <Sparkles className="size-4" aria-hidden /> Need a recipe scaled for the crowd? Ask the recipe helper
-          </button>
-        )}
+
         <Field label="Course" htmlFor="dish-category">
           <select
             id="dish-category"
-            className={`${inputClass} appearance-none bg-[length:1.25rem] bg-[right_0.75rem_center] bg-no-repeat pr-10`}
-            style={{
-              backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B91C1C' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
-            }}
+            className={inputClass}
             value={category}
             onChange={(e) => setCategory(e.target.value as CategoryId)}
           >
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.emoji} {c.label}
+                {c.label}
               </option>
             ))}
           </select>
         </Field>
-        <fieldset className="mb-4">
-          <legend className="mb-1.5 text-sm font-bold text-pine-900 dark:text-snow">
-            Dietary tags <span className="font-normal text-pine-900/55 dark:text-snow/60">(tap all that apply)</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {TAGS.map((t) => {
-              const on = tags.includes(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  onClick={() => toggleTag(t.id)}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ring-1 transition ${
-                    on
-                      ? t.warning
-                        ? 'bg-cranberry-700 text-white ring-cranberry-700'
-                        : 'bg-pine-800 text-snow ring-pine-800 dark:bg-emerald-600 dark:ring-emerald-600'
-                      : 'bg-white text-pine-900 ring-pine-900/15 hover:bg-pine-50 dark:bg-white/5 dark:text-snow dark:ring-white/15 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {on ? <Check className="size-4" aria-hidden /> : <t.icon className="size-4" aria-hidden />}
-                  {t.label}
-                </button>
-              );
-            })}
+
+        <fieldset className="mb-7">
+          <legend className="smallcaps mb-1 text-ink-soft">Good to know</legend>
+          <div className="grid grid-cols-2 gap-x-4">
+            {TAGS.map((t) => (
+              <Toggle key={t.id} checked={tags.includes(t.id)} onClick={() => toggleTag(t.id)}>
+                {t.label}
+              </Toggle>
+            ))}
           </div>
         </fieldset>
-        <Field label="Notes" hint="(optional)" htmlFor="dish-notes" count={notes.length} max={LIMITS.notes}>
-          <textarea
+
+        <Field label="Notes" hint="optional" htmlFor="dish-notes" count={notes.length} max={LIMITS.notes}>
+          <input
             id="dish-notes"
-            className={`${inputClass} min-h-20 resize-none`}
+            className={inputClass}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={LIMITS.notes}
-            rows={2}
-            placeholder="e.g. Needs 15 mins in the oven · Serves 8"
+            placeholder="E.g. Needs 15 minutes in the oven"
           />
         </Field>
-        <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          {editing ? (
+
+        <Button type="submit" arrow className="w-full">
+          {confirmSimilar ? 'Yes, add it anyway' : editing ? 'Save changes' : 'Claim it'}
+        </Button>
+        {editing && (
+          <div className="mt-4 text-center">
             <Button
               variant="danger"
               onClick={() => {
@@ -228,16 +228,10 @@ export function DishForm({
                 onDelete(target.dish);
               }}
             >
-              <Trash2 className="size-4" aria-hidden /> Remove dish
+              Remove this dish
             </Button>
-          ) : (
-            <span />
-          )}
-          <Button type="submit" disabled={busy} className="w-full sm:w-auto">
-            <Check className="size-5" aria-hidden />
-            {editing ? 'Save changes' : 'Claim it'}
-          </Button>
-        </div>
+          </div>
+        )}
       </form>
     </Sheet>
   );

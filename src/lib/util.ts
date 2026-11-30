@@ -96,7 +96,7 @@ export function dishesStillNeeded(dishes: Dish[], event: EventDetails): number {
 }
 
 export function categoryCounts(dishes: Dish[]): Record<CategoryId, number> {
-  const counts = { starters: 0, mains: 0, sides: 0, desserts: 0, drinks: 0 };
+  const counts = { mains: 0, sides: 0, desserts: 0, drinks: 0 };
   for (const d of dishes) counts[d.category] += 1;
   return counts;
 }
@@ -180,7 +180,8 @@ export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp
     if (list.length === 0) lines.push('  _Nothing yet_');
     for (const d of list) {
       const tags = d.tags.map((t) => TAG_BY_ID[t]?.label).filter(Boolean);
-      lines.push(`• ${d.dish_name} — ${d.guest_name}${tags.length ? ` (${tags.join(', ')})` : ''}`);
+      const who = rsvps.find((r) => r.user_id === d.user_id)?.name ?? d.guest_name;
+      lines.push(`• ${d.dish_name} — ${who}${tags.length ? ` (${tags.join(', ')})` : ''}`);
     }
   }
   const short = CATEGORIES.filter((c) => counts[c.id] < targets[c.id]).map(
@@ -197,12 +198,6 @@ export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp
       ? guests.map((r) => `${r.name} (${dishes.filter((d) => d.user_id === r.user_id).length})`).join(', ')
       : '_Nobody yet_',
   );
-  const needs = guests.filter((r) => r.dietary.trim());
-  if (needs.length) {
-    lines.push('');
-    lines.push('⚠️ *Dietary needs*');
-    for (const r of needs) lines.push(`• ${r.name}: ${r.dietary.trim()}`);
-  }
   lines.push('');
   lines.push(pageUrl());
   return lines.join('\n');

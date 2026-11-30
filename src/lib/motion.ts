@@ -18,7 +18,8 @@ export function useReducedMotion(): boolean {
   );
 }
 
-const COLORS = ['#F59E0B', '#FCD34D', '#B91C1C', '#EF4444', '#2B7853', '#FFFFFF'];
+// Brass, burgundy, pine and paper: a small, refined scatter rather than confetti.
+const COLORS = ['#B8860B', '#8B1E24', '#2F4A3A', '#D8D0C5', '#B8860B'];
 
 /** A small sparkle/confetti burst. No-op under prefers-reduced-motion. */
 export function celebrate(origin?: { x: number; y: number }) {
@@ -30,7 +31,7 @@ export function celebrate(origin?: { x: number; y: number }) {
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden';
   document.body.appendChild(layer);
 
-  const count = 34;
+  const count = 22;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('span');
     const star = i % 4 === 0;
@@ -40,7 +41,7 @@ export function celebrate(origin?: { x: number; y: number }) {
     p.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${size}px;height:${size}px;
       margin:${-size / 2}px 0 0 ${-size / 2}px;font-size:${size}px;line-height:1;color:${color};
       background:${star ? 'transparent' : color};border-radius:${i % 3 === 0 ? '50%' : '2px'};
-      box-shadow:${star ? 'none' : '0 0 6px rgba(245,158,11,.5)'}`;
+      box-shadow:none`;
     layer.appendChild(p);
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
     const dist = 70 + Math.random() * 110;

@@ -1,5 +1,5 @@
 import { DEFAULT_EVENT } from './constants';
-import type { Backend, Dish, DishSuggestion, EventDetails, Rsvp, Snapshot } from './types';
+import type { Backend, Dish, EventDetails, Rsvp, Snapshot } from './types';
 import { store, uuid } from './util';
 
 /**
@@ -8,7 +8,7 @@ import { store, uuid } from './util';
  * `storage` event, and ownership rules mirror the real RLS policies.
  */
 
-const DATA_KEY = 'phamily.demo.data.v3';
+const DATA_KEY = 'phamily.demo.data.v6';
 const UID_KEY = 'phamily.demo.uid';
 
 interface DemoData extends Snapshot {
@@ -61,46 +61,23 @@ function seed(): DemoData {
   return {
     event: { ...DEFAULT_EVENT, updated_at: iso(800) },
     dishes: [
-      dish(1, 'Auntie Mai', 'Crispy spring rolls', 'starters', ['vegetarian', 'dairy_free'], 'Makes about 30'),
+      dish(1, 'Auntie Mai', 'Crispy spring rolls', 'sides', ['vegetarian', 'dairy_free'], 'Makes about 30'),
       dish(2, 'Uncle Tuan', 'Honey-glazed roast turkey', 'mains', ['gluten_free', 'dairy_free'], 'Needs 15 mins in the oven'),
       dish(3, 'Grandma Hoa', 'Rosemary roast potatoes', 'sides', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free']),
-      dish(4, 'Linh', 'Christmas pudding', 'desserts', ['vegetarian', 'contains_nuts', 'contains_alcohol'], 'Serves 10. Brandy butter on the side'),
+      dish(4, 'Linh', 'Christmas pudding', 'desserts', ['vegetarian', 'contains_alcohol'], 'Serves 10. Brandy butter on the side'),
       dish(5, 'Kevin', 'Mulled wine', 'drinks', ['vegan', 'vegetarian', 'contains_alcohol'], 'Bringing a flask of a non-alcoholic one too'),
     ],
     rsvps: [
-      rsvp(1, 'Auntie Mai', 'coming', 0, 'No shellfish'),
+      rsvp(1, 'Auntie Mai', 'coming', 0),
       rsvp(2, 'Uncle Tuan', 'coming', 0),
-      rsvp(3, 'Grandma Hoa', 'coming', 0, 'Soft foods, please'),
-      rsvp(4, 'Linh', 'coming', 0, 'Vegetarian'),
-      rsvp(5, 'Kevin', 'coming', 0, 'Severe peanut allergy'),
+      rsvp(3, 'Grandma Hoa', 'coming', 0),
+      rsvp(4, 'Linh', 'coming', 0),
+      rsvp(5, 'Kevin', 'coming', 0),
       rsvp(6, 'Cousin Bao', 'coming', 0),
     ],
-    suggestions: [
-      suggestion(1, 'Auntie Mai', 'Cranberry sauce', 'sides', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free'], 'Homemade if you can!'),
-      suggestion(2, 'Grandma Hoa', 'Chè (sweet soup)', 'desserts', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free'], ''),
-    ],
+    suggestions: [],
     hosts: [],
     codes: {},
-  };
-}
-
-function suggestion(
-  n: number,
-  who: string,
-  dish_name: string,
-  category: DishSuggestion['category'],
-  tags: DishSuggestion['tags'],
-  note: string,
-): DishSuggestion {
-  return {
-    id: `${SAMPLE_PREFIX}suggestion-${n}`,
-    user_id: `${SAMPLE_PREFIX}${who.toLowerCase().replace(/\W+/g, '-')}`,
-    suggested_by: who,
-    dish_name,
-    category,
-    tags,
-    note,
-    created_at: iso(500 - n * 20),
   };
 }
 

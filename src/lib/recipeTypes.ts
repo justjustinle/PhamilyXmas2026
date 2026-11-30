@@ -24,7 +24,7 @@ export interface Recipe {
   summary: string;
   servings: number;
   portion_style: PortionStyle;
-  category: 'starters' | 'mains' | 'sides' | 'desserts' | 'drinks';
+  category: 'mains' | 'sides' | 'desserts' | 'drinks';
   /** Tags from the potluck board's own vocabulary. */
   tags: ('vegetarian' | 'vegan' | 'gluten_free' | 'dairy_free' | 'contains_nuts' | 'contains_alcohol')[];
   prep_minutes: number;
@@ -75,7 +75,7 @@ export const RECIPE_JSON_SCHEMA = {
     summary: { type: 'string', description: 'One or two warm sentences describing the dish.' },
     servings: { type: 'integer' },
     portion_style: { type: 'string', enum: ['full', 'tasting'] },
-    category: { type: 'string', enum: ['starters', 'mains', 'sides', 'desserts', 'drinks'] },
+    category: { type: 'string', enum: ['mains', 'sides', 'desserts', 'drinks'] },
     tags: {
       type: 'array',
       items: {

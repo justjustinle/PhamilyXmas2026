@@ -1,139 +1,83 @@
-import { CalendarHeart, ClipboardList, Clock, Lightbulb, MapPin, NotebookPen, UtensilsCrossed } from 'lucide-react';
 import { forwardRef } from 'react';
+import { daysUntil, dishesStillNeeded } from '../lib/util';
 import { usePotluck } from '../state/potluck';
-import { daysUntil, dishesStillNeeded, formatEventDate } from '../lib/util';
-import { FairyLights } from './FairyLights';
+import { Button, Divider } from './ui';
 
+/** The invitation masthead: date, title, where & when, the host's note, and the two actions. */
 export const Header = forwardRef<
   HTMLDivElement,
   { onClaim: () => void; onIdeas: () => void; guestName: string; onSwitchGuest: () => void }
->(
-  function Header({ onClaim, onIdeas, guestName, onSwitchGuest }, ctaRef) {
-    const { event, dishes, connection, phase } = usePotluck();
-    const needed = dishesStillNeeded(dishes, event);
-    const days = daysUntil(event.event_date);
+>(function Header({ onClaim, onIdeas, guestName, onSwitchGuest }, ctaRef) {
+  const { event, dishes, connection, phase } = usePotluck();
+  const needed = dishesStillNeeded(dishes, event);
+  const days = daysUntil(event.event_date);
+  const countdown =
+    days > 1 ? `${days} sleeps to go` : days === 1 ? 'Tomorrow' : days === 0 ? 'Today' : 'Merry Christmas';
+  const yearMatch = event.title.match(/^(.*?)\s+(\d{4})$/);
+  const loading = phase === 'loading';
 
-    return (
-      <header className="relative z-10 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-pine-900 via-pine-900 to-pine-800 px-4 pt-14 pb-6 text-snow shadow-xl shadow-pine-950/30 sm:px-8 sm:pb-8 dark:from-pine-950 dark:via-pine-950 dark:to-pine-900">
-        <FairyLights />
-        {/* warm candle glow */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[42rem] -translate-x-1/2 rounded-full bg-candle-500/15 blur-3xl"
-        />
-        <div className="relative mx-auto max-w-3xl">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold tracking-[0.14em] text-candle-300 uppercase">
-            <span>
-              {days > 1 ? `${days} sleeps to go` : days === 1 ? 'Tomorrow!' : days === 0 ? "It's today!" : 'Merry Christmas'}
-            </span>
-            <span className="flex items-center gap-1.5 font-semibold tracking-normal normal-case text-snow/70" title="Updates appear instantly">
-              <span
-                className={`size-2 rounded-full ${
-                  connection === 'live'
-                    ? 'bg-emerald-400 motion-safe:animate-pulse'
-                    : connection === 'connecting'
-                      ? 'bg-candle-400'
-                      : 'bg-cranberry-400'
-                }`}
-              />
-              {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting…' : 'Offline'}
-            </span>
-          </div>
-
-          {guestName && (
-            <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-[15px] text-snow/85">
-              <span>
-                Hi, <span className="font-bold text-snow">{guestName}</span> 👋
-              </span>
-              <button
-                type="button"
-                onClick={onSwitchGuest}
-                className="-my-3 min-h-11 text-sm text-snow/55 underline underline-offset-2 hover:text-snow"
-              >
-                Not you?
-              </button>
-            </p>
-          )}
-          <h1 className="font-display text-[2rem] leading-[1.05] font-semibold text-balance sm:text-5xl">
-            {event.title}
-          </h1>
-
-          <ul className="mt-4 flex flex-wrap gap-2 text-sm">
-            <li className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">
-              <CalendarHeart className="size-4 text-candle-400" aria-hidden />
-              {formatEventDate(event.event_date)}
-            </li>
-            <li className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">
-              <Clock className="size-4 text-candle-400" aria-hidden />
-              <span className="sr-only">Time:</span>
-              {event.event_time || 'TBC'}
-            </li>
-            <li className="flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">
-              <MapPin className="size-4 shrink-0 text-candle-400" aria-hidden />
-              <span className="sr-only">Venue:</span>
-              <span className="truncate">{event.venue || 'TBC'}</span>
-            </li>
-          </ul>
-
-          {event.host_note && (
-            <p className="mt-4 flex gap-2.5 rounded-2xl bg-candle-500/12 px-3.5 py-3 text-[15px] leading-snug text-snow/95 ring-1 ring-candle-400/25">
-              <NotebookPen className="mt-0.5 size-4 shrink-0 text-candle-400" aria-hidden />
-              <span>
-                <span className="font-bold text-candle-300">From the host: </span>
-                {event.host_note}
-              </span>
-            </p>
-          )}
-
-          <dl className="mt-5 grid grid-cols-2 gap-2 text-center">
-            <Stat
-              label="Dishes"
-              value={dishes.length}
-              icon={<UtensilsCrossed className="size-4" aria-hidden />}
-              loading={phase === 'loading'}
-            />
-            <Stat
-              label="Still needed"
-              value={needed}
-              icon={<ClipboardList className="size-4" aria-hidden />}
-              loading={phase === 'loading'}
-            />
-          </dl>
-
-          <div ref={ctaRef} className="mt-5 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={onClaim}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-cranberry-700 px-3 text-base font-extrabold text-white shadow-lg shadow-black/25 ring-1 ring-white/10 transition hover:bg-cranberry-600 focus-visible:ring-3 focus-visible:ring-candle-400 focus-visible:outline-none motion-safe:active:scale-[0.98]"
-            >
-              <UtensilsCrossed className="size-5" aria-hidden />
-              Claim a dish
-            </button>
-            <button
-              type="button"
-              onClick={onIdeas}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-candle-500 px-3 text-base font-extrabold text-pine-950 shadow-lg shadow-black/25 transition hover:bg-candle-400 focus-visible:ring-3 focus-visible:ring-white focus-visible:outline-none motion-safe:active:scale-[0.98]"
-            >
-              <Lightbulb className="size-5" aria-hidden />
-              Need an idea?
-            </button>
-          </div>
-        </div>
-      </header>
-    );
-  },
-);
-
-function Stat({ label, value, icon, loading }: { label: string; value: number; icon?: React.ReactNode; loading: boolean }) {
   return (
-    <div className="rounded-2xl bg-white/[0.07] px-2 py-2.5 ring-1 ring-white/10">
-      <dt className="flex items-center justify-center gap-1 text-[11px] font-bold tracking-wider text-snow/70 uppercase">
-        {icon}
-        {label}
-      </dt>
-      <dd className="font-display mt-0.5 text-3xl leading-none font-semibold text-candle-300 tabular-nums">
-        {loading ? '–' : <span key={value} className="count-pop inline-block">{value}</span>}
-      </dd>
-    </div>
+    <header className="relative z-10 mx-auto max-w-2xl px-6 pt-6 pb-14 text-center sm:pt-10">
+      <div className="flex min-h-11 items-center justify-between gap-3 text-left text-[0.8125rem] text-ink-soft">
+        <p className="min-w-0 truncate">
+          {guestName && (
+            <>
+              Hello, <span className="text-ink">{guestName}</span>
+              <button type="button" onClick={onSwitchGuest} className="ml-2 min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
+                not you?
+              </button>
+            </>
+          )}
+        </p>
+        <p className="smallcaps flex shrink-0 items-center gap-2 !text-[0.625rem] text-ink-faint" title="Updates appear instantly">
+          <span
+            className={`size-1.5 rounded-full ${
+              connection === 'live' ? 'bg-pine' : connection === 'connecting' ? 'bg-brass' : 'bg-wine'
+            }`}
+          />
+          {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline'}
+        </p>
+      </div>
+
+      <p className="smallcaps mt-10 text-brass">Christmas Day · {countdown}</p>
+
+      <h1 className="font-display mt-5 text-[3.4rem] leading-[0.92] font-medium tracking-[-0.015em] text-balance text-ink sm:text-[5rem]">
+        {yearMatch ? (
+          <>
+            {yearMatch[1]}
+            <span className="mt-2 block text-[0.55em] font-normal text-wine italic">{yearMatch[2]}</span>
+          </>
+        ) : (
+          event.title
+        )}
+      </h1>
+
+      <Divider className="mx-auto mt-9 max-w-xs" />
+
+      <div className="mx-auto mt-11 flex max-w-sm items-stretch justify-center">
+        <div className="flex-1">
+          <p className="font-display text-[2.6rem] leading-none text-ink tabular-nums">
+            {loading ? '–' : <span key={dishes.length} className="count-pop inline-block">{dishes.length}</span>}
+          </p>
+          <p className="smallcaps mt-2 text-ink-faint">{dishes.length === 1 ? 'Dish claimed' : 'Dishes claimed'}</p>
+        </div>
+        <span className="w-px bg-rule" aria-hidden />
+        <div className="flex-1">
+          <p className="font-display text-[2.6rem] leading-none text-wine tabular-nums">
+            {loading ? '–' : <span key={needed} className="count-pop inline-block">{needed}</span>}
+          </p>
+          <p className="smallcaps mt-2 text-ink-faint">Still needed</p>
+        </div>
+      </div>
+
+      <div ref={ctaRef} className="mx-auto mt-11 flex max-w-sm flex-col items-center gap-3">
+        <Button arrow onClick={onClaim} className="w-full">
+          Claim a dish
+        </Button>
+        <Button variant="link" onClick={onIdeas}>
+          Need an idea?
+        </Button>
+      </div>
+    </header>
   );
-}
+});

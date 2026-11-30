@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CATEGORY_BY_ID } from '../lib/constants';
 import { celebrate } from '../lib/motion';
@@ -12,6 +13,7 @@ import {
 import { copyText } from '../lib/util';
 import { usePotluck } from '../state/potluck';
 import { useToast } from '../state/toasts';
+import { ElvesAtWork } from './Illustrations';
 import { Button, Field, Sheet, Toggle, inputClass } from './ui';
 
 export interface ClaimFromRecipe {
@@ -23,19 +25,24 @@ export interface ClaimFromRecipe {
 
 const LOADING_LINES = ['Warming the oven', 'Doing the maths for a crowd', 'Going gently on the salt', 'Finding a big enough tin'];
 
-/** One quiet editorial line on the page that opens the helper. */
+/** A quiet full-width row that opens the helper. */
 export function RecipeHelperCard({ onOpen }: { onOpen: () => void }) {
   return (
-    <p className="font-display text-center text-[1.4rem] leading-snug text-ink-soft italic">
-      Cooking for a crowd?{' '}
-      <button
-        type="button"
-        onClick={onOpen}
-        className="min-h-11 text-wine not-italic underline decoration-wine/30 decoration-1 underline-offset-[6px] hover:decoration-wine"
-      >
-        Let us scale the recipe
-      </button>
-    </p>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex w-full items-center justify-between gap-4 rounded-sm border border-rule px-5 py-4 text-left transition-colors duration-200 hover:border-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-brass"
+    >
+      <span>
+        <span className="font-display block text-[1.15rem] leading-tight text-ink-soft italic">Cooking for a crowd?</span>
+        <span className="font-display mt-0.5 block text-[1.35rem] leading-tight text-wine">Let us scale the recipe</span>
+      </span>
+      <ArrowRight
+        className="size-5 shrink-0 text-wine transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+    </button>
   );
 }
 
@@ -123,7 +130,8 @@ export function RecipeAssistant({
     >
       {loading ? (
         <div className="grid min-h-64 place-items-center py-10 text-center" aria-live="polite" aria-busy="true">
-          <div>
+          <div className="w-full">
+            <ElvesAtWork className="mx-auto mb-5 h-24 w-full max-w-xs" />
             <p className="font-display text-[1.6rem] text-ink italic">{LOADING_LINES[line]}…</p>
             <p className="smallcaps mt-3 text-ink-faint">
               {dish} · for {people}

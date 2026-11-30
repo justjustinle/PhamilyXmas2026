@@ -195,8 +195,8 @@ export function Section({
 }) {
   return (
     <section id={id} className={`scroll-mt-6 ${className}`}>
-      <div className="mb-8 flex items-end justify-between gap-4">
-        <h2 className="font-display text-[2.1rem] leading-none font-medium text-ink sm:text-[2.6rem]">
+      <div className="mb-8 flex flex-col items-center gap-2 text-center">
+        <h2 className="font-display text-[2.1rem] leading-none font-medium text-balance text-ink sm:text-[2.6rem]">
           {numeral && <span className="mr-3 align-[0.35em] text-base font-normal text-brass not-italic">{numeral}</span>}
           {title}
         </h2>

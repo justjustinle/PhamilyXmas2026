@@ -207,6 +207,9 @@ export default function App() {
           </p>
         ) : (
           <div className="space-y-20 pt-14">
+            <Vignette className="mx-auto max-w-sm">
+              <Santa className="h-28 w-auto" />
+            </Vignette>
             <CategoryBalance
               onClaim={claim}
               onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
@@ -237,13 +240,9 @@ export default function App() {
         )}
 
         <footer className="mt-24 text-center">
-          <Vignette className="mx-auto max-w-sm">
-            <Santa className="h-28 w-auto" />
-          </Vignette>
           <Button
             variant="secondary"
             arrow
-            className="mt-12"
             onClick={() => window.open(whatsappLink(inviteMessage(p.event)), '_blank', 'noopener')}
           >
             Share on WhatsApp

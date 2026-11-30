@@ -1,0 +1,191 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Nunito Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-snow: #fffdf8;
+
+  --color-pine-50: #eef7f2;
+  --color-pine-100: #d5ebde;
+  --color-pine-200: #a9d5bc;
+  --color-pine-300: #74b894;
+  --color-pine-400: #46966f;
+  --color-pine-500: #2b7853;
+  --color-pine-600: #1f5f41;
+  --color-pine-700: #194a34;
+  --color-pine-800: #143a29;
+  --color-pine-900: #0f291e;
+  --color-pine-950: #08170f;
+
+  --color-cranberry-50: #fef2f2;
+  --color-cranberry-100: #fee2e2;
+  --color-cranberry-200: #fecaca;
+  --color-cranberry-300: #fca5a5;
+  --color-cranberry-400: #f87171;
+  --color-cranberry-500: #e03131;
+  --color-cranberry-600: #c62222;
+  --color-cranberry-700: #b91c1c;
+  --color-cranberry-800: #991b1b;
+  --color-cranberry-900: #7f1d1d;
+
+  --color-candle-50: #fffbeb;
+  --color-candle-100: #fef3c7;
+  --color-candle-200: #fde68a;
+  --color-candle-300: #fcd34d;
+  --color-candle-400: #fbbf24;
+  --color-candle-500: #f59e0b;
+  --color-candle-600: #d97706;
+  --color-candle-700: #b45309;
+  --color-candle-800: #92400e;
+  --color-candle-900: #78350f;
+}
+
+:root {
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  background: #e7efe9;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-pine-900);
+  /* Frosted window light: cool sage at the top warming to candlelit cream. */
+  background:
+    radial-gradient(60rem 30rem at 50% 115%, rgb(245 158 11 / 0.16), transparent 70%),
+    radial-gradient(40rem 24rem at 100% 40%, rgb(185 28 28 / 0.06), transparent 70%),
+    linear-gradient(180deg, #e3ece6 0%, #f3eee3 55%, #f8efe0 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    background: #06120c;
+  }
+  body {
+    color: var(--color-snow);
+    background:
+      radial-gradient(60rem 30rem at 50% 115%, rgb(245 158 11 / 0.12), transparent 70%),
+      radial-gradient(40rem 24rem at 100% 40%, rgb(185 28 28 / 0.1), transparent 70%),
+      linear-gradient(180deg, #08170f 0%, #0a1d14 60%, #0d2219 100%);
+    background-attachment: fixed;
+  }
+}
+
+/* Snow-white frosted glass cards */
+.frost {
+  background: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 10px 30px -12px rgb(15 41 30 / 0.25);
+  border: 1px solid rgb(255 255 255 / 0.65);
+}
+@media (prefers-color-scheme: dark) {
+  .frost {
+    background: rgb(15 41 30 / 0.62);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.06) inset,
+      0 10px 30px -12px rgb(0 0 0 / 0.6);
+    border-color: rgb(255 255 255 / 0.08);
+  }
+}
+
+/* ---------- Animations (all switched off under reduced motion) ---------- */
+
+.bulb {
+  animation: twinkle 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+}
+.bulb-halo {
+  animation: halo 2.4s ease-in-out infinite;
+  animation-delay: inherit;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.45; }
+  55% { opacity: 0.55; }
+}
+@keyframes halo {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.05; }
+}
+
+.progress-fill {
+  transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.needy-hint {
+  animation: glow 2.6s ease-in-out infinite;
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0); }
+  50% { box-shadow: 0 0 0 5px rgb(245 158 11 / 0.18); }
+}
+
+.card-in {
+  animation: card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.count-pop {
+  animation: count-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes count-pop {
+  from { transform: scale(1.35); color: #fff; }
+  to { transform: scale(1); }
+}
+
+.sheet-in {
+  animation: sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sheet-in {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.fade-in {
+  animation: fade-in 220ms ease-out;
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.toast-in {
+  animation: sheet-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .bulb, .bulb-halo, .needy-hint { animation: none !important; }
+}
+
+/* ---------- Print: only the recipe card ---------- */
+@media print {
+  html, body { background: #fff !important; overflow: visible !important; color: #000; }
+  body * { visibility: hidden; }
+  .print-sheet, .print-sheet .recipe-print, .print-sheet .recipe-print * { visibility: visible; }
+  .print-sheet { position: absolute !important; inset: 0 auto auto 0 !important; display: block !important; width: 100%; padding: 0 !important; }
+  .print-sheet > [aria-hidden], .print-sheet .sheet-head { display: none !important; }
+  .print-sheet [role='dialog'] { position: static !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; border: 0 !important; max-width: none !important; background: #fff !important; }
+  .print-sheet .sheet-scroll { overflow: visible !important; padding: 0 !important; }
+  .recipe-print, .recipe-print * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
+  .recipe-print section, .recipe-print li { break-inside: avoid; }
+  .no-print, .snow-canvas { display: none !important; }
+}

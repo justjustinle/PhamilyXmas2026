@@ -1,0 +1,248 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createBackend } from '../lib/backend';
+import { DEFAULT_EVENT } from '../lib/constants';
+import type {
+  Backend,
+  Connection,
+  Dish,
+  DishInput,
+  EventDetails,
+  EventPatch,
+  RowChange,
+  Rsvp,
+  RsvpInput,
+} from '../lib/types';
+import { KEYS, friendlyError, removeById, store, upsertById, uuid } from '../lib/util';
+import { useToast } from './toasts';
+
+interface State {
+  phase: 'loading' | 'ready' | 'error';
+  error: string;
+  userId: string;
+  isHost: boolean;
+  connection: Connection;
+  event: EventDetails;
+  dishes: Dish[];
+  rsvps: Rsvp[];
+}
+
+export interface PotluckApi extends State {
+  mode: Backend['mode'];
+  myRsvp: Rsvp | undefined;
+  canEdit(row: { user_id: string }): boolean;
+  saveDish(input: DishInput, existing?: Dish): Promise<boolean>;
+  deleteDish(dish: Dish): Promise<boolean>;
+  saveRsvp(input: RsvpInput, existing?: Rsvp): Promise<boolean>;
+  deleteRsvp(rsvp: Rsvp): Promise<boolean>;
+  updateEvent(patch: EventPatch): Promise<boolean>;
+  verifyHostPin(pin: string): Promise<boolean>;
+  leaveHost(): Promise<void>;
+  createRecoveryCode(): Promise<string>;
+  accessToken(): Promise<string | null>;
+  resetDemo?: () => void;
+}
+
+const Ctx = createContext<PotluckApi | null>(null);
+
+/** Read (and immediately strip) a #recover=CODE link, once per page load. */
+const initialRecoveryCode = (() => {
+  const m = window.location.hash.match(/recover=([A-Za-z0-9]+)/);
+  if (!m) return null;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  return m[1];
+})();
+
+export function PotluckProvider({ children }: { children: ReactNode }) {
+  const backend = useMemo(() => createBackend(), []);
+  const toast = useToast();
+  const [state, setState] = useState<State>({
+    phase: 'loading',
+    error: '',
+    userId: '',
+    isHost: false,
+    connection: 'connecting',
+    event: DEFAULT_EVENT,
+    dishes: [],
+    rsvps: [],
+  });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const refresh = useCallback(async () => {
+    try {
+      const snap = await backend.fetchAll();
+      setState((s) => ({ ...s, ...snap, phase: 'ready' }));
+    } catch {
+      /* keep what we have; realtime/visibility will retry */
+    }
+  }, [backend]);
+
+  const applyChange = useCallback((c: RowChange) => {
+    setState((s) => {
+      if (c.kind === 'delete') {
+        if (c.table === 'dishes') return { ...s, dishes: removeById(s.dishes, c.id) };
+        if (c.table === 'rsvps') return { ...s, rsvps: removeById(s.rsvps, c.id) };
+        return s;
+      }
+      if (c.table === 'dishes') return { ...s, dishes: upsertById(s.dishes, c.row) };
+      if (c.table === 'rsvps') return { ...s, rsvps: upsertById(s.rsvps, c.row) };
+      return { ...s, event: { ...s.event, ...c.row } };
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unsubscribe = () => {};
+    (async () => {
+      try {
+        const userId = await backend.init();
+        if (cancelled) return;
+        if (initialRecoveryCode) {
+          try {
+            const { name } = await backend.redeemRecoveryCode(initialRecoveryCode);
+            store.set(KEYS.recoveryCode, initialRecoveryCode);
+            store.set(KEYS.recoveryDismissed, '1');
+            if (name) store.set(KEYS.name, name);
+            toast.success(name ? `Welcome back, ${name}! Your entries are editable here now.` : 'Edit link applied.');
+          } catch (e) {
+            toast.error(friendlyError(e));
+          }
+        }
+        const [snap, isHost] = await Promise.all([backend.fetchAll(), backend.fetchIsHost()]);
+        if (cancelled) return;
+        setState((s) => ({ ...s, ...snap, userId, isHost, phase: 'ready' }));
+        unsubscribe = backend.subscribe(applyChange, () => void refresh(), (connection) =>
+          setState((s) => ({ ...s, connection })),
+        );
+      } catch (e) {
+        if (!cancelled) setState((s) => ({ ...s, phase: 'error', error: friendlyError(e) }));
+      }
+    })();
+    // Phones freeze background tabs (WhatsApp in-app browser especially): resync on return.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && stateRef.current.phase === 'ready') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [backend, applyChange, refresh, toast]);
+
+  /** Apply locally first, write in the background, roll back with a friendly message on failure. */
+  const optimistic = useCallback(
+    async (apply: (s: State) => State, rollback: (s: State) => State, write: () => Promise<void>) => {
+      setState(apply);
+      try {
+        await write();
+        return true;
+      } catch (e) {
+        setState(rollback);
+        toast.error(friendlyError(e));
+        return false;
+      }
+    },
+    [toast],
+  );
+
+  const api = useMemo<PotluckApi>(() => {
+    const now = () => new Date().toISOString();
+    const isMine = (row: { user_id: string }) => row.user_id === state.userId;
+    return {
+      ...state,
+      mode: backend.mode,
+      myRsvp: state.rsvps.find(isMine),
+      canEdit: (row) => isMine(row) || state.isHost,
+
+      saveDish(input, existing) {
+        const row: Dish = existing
+          ? { ...existing, ...input, updated_at: now() }
+          : { id: uuid(), user_id: state.userId, ...input, created_at: now(), updated_at: now() };
+        if (!existing || isMine(existing)) store.set(KEYS.name, input.guest_name);
+        return optimistic(
+          (s) => ({ ...s, dishes: upsertById(s.dishes, row) }),
+          (s) => ({ ...s, dishes: existing ? upsertById(s.dishes, existing) : removeById(s.dishes, row.id) }),
+          () => backend.saveDish(row, !existing),
+        );
+      },
+
+      deleteDish(dish) {
+        return optimistic(
+          (s) => ({ ...s, dishes: removeById(s.dishes, dish.id) }),
+          (s) => ({ ...s, dishes: upsertById(s.dishes, dish) }),
+          () => backend.deleteDish(dish.id),
+        );
+      },
+
+      saveRsvp(input, existing) {
+        const row: Rsvp = existing
+          ? { ...existing, ...input, updated_at: now() }
+          : { id: uuid(), user_id: state.userId, ...input, created_at: now(), updated_at: now() };
+        if (!existing || isMine(existing)) store.set(KEYS.name, input.name);
+        return optimistic(
+          (s) => ({ ...s, rsvps: upsertById(s.rsvps, row) }),
+          (s) => ({ ...s, rsvps: existing ? upsertById(s.rsvps, existing) : removeById(s.rsvps, row.id) }),
+          () => backend.saveRsvp(row, !existing),
+        );
+      },
+
+      deleteRsvp(rsvp) {
+        return optimistic(
+          (s) => ({ ...s, rsvps: removeById(s.rsvps, rsvp.id) }),
+          (s) => ({ ...s, rsvps: upsertById(s.rsvps, rsvp) }),
+          () => backend.deleteRsvp(rsvp.id),
+        );
+      },
+
+      updateEvent(patch) {
+        const before = state.event;
+        return optimistic(
+          (s) => ({ ...s, event: { ...s.event, ...patch } }),
+          (s) => ({ ...s, event: before }),
+          () => backend.updateEvent(patch),
+        );
+      },
+
+      async verifyHostPin(pin) {
+        const ok = await backend.verifyHostPin(pin);
+        if (ok) setState((s) => ({ ...s, isHost: true }));
+        return ok;
+      },
+
+      async leaveHost() {
+        await backend.leaveHost();
+        setState((s) => ({ ...s, isHost: false }));
+      },
+
+      createRecoveryCode: () => backend.createRecoveryCode(),
+      accessToken: () => backend.accessToken(),
+
+      resetDemo: backend.resetDemo
+        ? () => {
+            backend.resetDemo!();
+            void refresh();
+          }
+        : undefined,
+    };
+  }, [state, backend, optimistic, refresh]);
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function usePotluck(): PotluckApi {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('usePotluck outside PotluckProvider');
+  return ctx;
+}

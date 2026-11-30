@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /**
  * Hand-drawn holiday line art, in the same hand as the pine sprig and candle:
  * thin ink strokes with burgundy, brass and pine accents. Colours come from
@@ -253,66 +255,135 @@ export function ElvesAtWork({ className = '' }: Art) {
   );
 }
 
-/** A place setting from above: plate, fork on the left, knife on the right, and a napkin tied with a bow. */
-export function PlaceSetting({ className = '' }: Art) {
+/*
+ * The section dividers are drawn like editorial pen-and-wash illustrations:
+ * fine ink lines with a slight hand wobble, colour laid in as a soft wash
+ * that sits a touch off the line, and hatching for shade.
+ */
+
+const pen = { stroke: ink, strokeWidth: 0.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+const fine = { ...pen, strokeWidth: 0.45, opacity: 0.75 };
+
+/** The wobble that makes vector lines read as drawn by hand. */
+function Sketchy({ id }: { id: string }) {
   return (
-    <svg viewBox="0 0 120 72" className={className} aria-hidden>
-      {/* fork */}
-      <path d="M17 8 V19 Q17 25 22 25 Q27 25 27 19 V8" {...line} />
-      <path d="M20.3 8 V19 M23.7 8 V19" {...line} strokeWidth="0.9" />
-      <rect x="20.6" y="25" width="2.8" height="38" rx="1.4" fill={paper} stroke={ink} strokeWidth="1" />
-      {/* knife */}
-      <path d="M98 7 C103.5 11 104 22 101.8 31 H97 V7 Z" fill={paper} stroke={ink} strokeWidth="1" strokeLinejoin="round" />
-      <rect x="96.8" y="31" width="5" height="32" rx="2.5" fill={brass} fillOpacity="0.35" stroke={ink} strokeWidth="1" />
-      {/* plate */}
-      <circle cx="60" cy="36" r="28" fill={paper} stroke={ink} strokeWidth="1.1" />
-      <circle cx="60" cy="36" r="20.5" fill="none" stroke={ink} strokeWidth="0.6" opacity="0.45" />
-      <path d="M38 22 Q42 16 49 13" stroke={brass} strokeWidth="0.7" strokeDasharray="0.1 2.4" strokeLinecap="round" fill="none" />
-      {/* rolled napkin, tied with a bow and a sprig of rosemary */}
-      <path d="M40 42 L46 27" stroke={pine} strokeWidth="0.9" strokeLinecap="round" />
-      <path d="M41.2 39 l-2.2 -0.6 M42.4 36 l-2.3 -0.4 M43.6 33 l-2.2 -0.3 M44.8 30 l-2 -0.2 M41.2 39 l1.8 1.3 M42.4 36 l2 1.2 M43.6 33 l2 1.1 M44.8 30 l1.8 1" stroke={pine} strokeWidth="0.7" strokeLinecap="round" />
-      <rect x="40" y="31" width="40" height="11" rx="5.5" fill={wine} fillOpacity="0.85" stroke={ink} strokeWidth="1" />
-      <path d="M47 32 Q46 36.5 47 41 M53 31.6 Q52.2 36.5 53 41.4 M67 31.6 Q67.8 36.5 67 41.4" stroke={paper} strokeOpacity="0.3" strokeWidth="0.7" fill="none" />
-      <ellipse cx="74.5" cy="36.5" rx="3.6" ry="5.5" fill={wine} stroke={ink} strokeWidth="0.8" />
-      <path d="M74.5 36.5 m-1.4 0 a1.4 2.2 0 1 1 2.8 0 a2.4 3.6 0 1 1 -4.8 0" stroke={paper} strokeOpacity="0.45" strokeWidth="0.6" fill="none" />
-      <rect x="58.6" y="31" width="2.8" height="11" fill={brass} />
-      <path d="M60 32 C55 26.5 49.5 27.5 50.5 32 C51.5 36 56 35 60 32 Z" fill={brass} stroke={ink} strokeWidth="0.6" strokeLinejoin="round" />
-      <path d="M60 32 C65 26.5 70.5 27.5 69.5 32 C68.5 36 64 35 60 32 Z" fill={brass} stroke={ink} strokeWidth="0.6" strokeLinejoin="round" />
-      <path d="M59 33 L55.5 41 M61 33 L64.5 41" stroke={brass} strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="60" cy="32" r="1.9" fill={brass} stroke={ink} strokeWidth="0.6" />
-      {/* holly on the rim */}
-      <path d="M78 14 C81 11 85 12 86 9 C88 12 86 16 82 17 C80 17 79 16 78 14 Z" fill={pine} />
-      <g fill={wine}>
-        <circle cx="77.5" cy="16.5" r="1.4" />
-        <circle cx="80" cy="18" r="1.4" />
+    <defs>
+      <filter id={id} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="0.55" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  );
+}
+
+/** A watercolour wash under a shape, slightly off the line like a hand-coloured print. */
+function Wash({ d, color, opacity = 0.4 }: { d: string; color: string; opacity?: number }) {
+  return <path d={d} fill={color} fillOpacity={opacity} transform="translate(0.7 0.5)" />;
+}
+
+/** Parallel hatching strokes: `lines` is [x1, y1, x2, y2][] */
+function Hatch({ lines, color = ink }: { lines: number[][]; color?: string }) {
+  return <path d={lines.map(([a, b, c, d]) => `M${a} ${b} L${c} ${d}`).join(' ')} {...fine} stroke={color} />;
+}
+
+/** A place setting from above: fork, plate and knife, with a linen napkin tied with a ribbon and a sprig of pine. */
+export function PlaceSetting({ className = '' }: Art) {
+  const id = `sk-${useId()}`;
+  const napkin = 'M45 31 Q60 27.5 76 28.5 L79 44 Q63 46.5 47.5 46 Z';
+  return (
+    <svg viewBox="0 0 150 76" className={className} aria-hidden>
+      <Sketchy id={id} />
+      <g filter={`url(#${id})`}>
+        {/* fork */}
+        <Wash d="M27 33 Q25.6 52 26.2 66 Q27.5 68 28.8 66 Q29.4 52 28 33 Z" color={brass} opacity={0.3} />
+        <path d="M23.2 9 L23.4 22 Q23.6 28 27.5 30 Q31.4 28 31.6 22 L31.8 9" {...pen} />
+        <path d="M26 9.5 L26.1 22.5 M29 9.5 L28.9 22.5" {...pen} strokeWidth={0.55} />
+        <path d="M27 30 Q25.6 50 26.2 66 Q27.5 68.4 28.8 66 Q29.4 50 28 30" {...pen} />
+        <Hatch lines={[[28.3, 40, 28.6, 44], [28.3, 46, 28.6, 50], [28.4, 52, 28.7, 56]]} />
+        {/* plate: rim, gilt line, well */}
+        <circle cx="75" cy="38" r="31" {...pen} />
+        <circle cx="75.4" cy="38.3" r="31.4" {...fine} opacity={0.35} />
+        <circle cx="75" cy="38" r="27.6" fill="none" stroke={brass} strokeWidth="0.5" strokeDasharray="0.2 1.6" strokeLinecap="round" />
+        <circle cx="75" cy="38" r="22.5" {...pen} strokeWidth={0.5} opacity={0.7} />
+        <Hatch
+          lines={[
+            [96, 50, 99.5, 47.5], [93.5, 54, 97.5, 51.5], [90, 57.5, 94.5, 55.2], [86, 60.2, 90.8, 58.4], [81.5, 62, 86.6, 60.6],
+          ]}
+        />
+        <g transform="translate(14 0)">
+        {/* sprig of pine tucked under the ribbon */}
+        <path d="M54 50 Q62 38 74 24" stroke={pine} strokeWidth="0.6" fill="none" strokeLinecap="round" />
+        <path
+          d={Array.from({ length: 9 }, (_, i) => {
+            const t = i / 9;
+            const x = 54 + t * 20 - t * t * 2;
+            const y = 50 - t * 26;
+            return `M${x} ${y} l-3.2 -0.8 M${x} ${y} l1 -3.1`;
+          }).join(' ')}
+          stroke={pine}
+          strokeWidth="0.45"
+          strokeLinecap="round"
+        />
+        {/* linen napkin */}
+        <Wash d={napkin} color={wine} opacity={0.32} />
+        <path d={napkin} {...pen} />
+        <path d="M46 35.5 Q61 32 77 33" {...pen} strokeWidth={0.45} opacity={0.6} />
+        <Hatch lines={[[49, 44, 51, 39.5], [52, 44.6, 54, 40], [66, 44.8, 68, 40.2], [69, 44.4, 71, 39.8], [72, 44, 74, 39.4]]} color={wine} />
+        {/* ribbon and bow */}
+        <path d="M59.4 29.2 L61.2 46.2 M62 29 L63.8 46" stroke={wine} strokeWidth="0.7" fill="none" />
+        <Wash d="M61 33 C55 26 48.5 27.5 50 32.5 C51.5 36.5 57 35.5 61 33 Z" color={wine} opacity={0.5} />
+        <Wash d="M61 33 C67 25.5 73.5 27 72 32 C70.5 36 65 35.5 61 33 Z" color={wine} opacity={0.5} />
+        <path d="M61 33 C55 26 48.5 27.5 50 32.5 C51.5 36.5 57 35.5 61 33 Z M61 33 C67 25.5 73.5 27 72 32 C70.5 36 65 35.5 61 33 Z" {...pen} stroke={wine} />
+        <path d="M53 31 Q56 30 59 32.4 M69 30.6 Q66 29.8 63 32.4" stroke={wine} strokeWidth="0.4" fill="none" />
+        <path d="M60 34 Q57.5 38 55.5 42.5 Q57 41.8 57.6 43.2 M62 34 Q64.5 38.5 67 42.4 Q65.4 41.9 64.8 43.4" stroke={wine} strokeWidth="0.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse cx="61" cy="33" rx="1.6" ry="1.4" fill={wine} fillOpacity="0.6" stroke={wine} strokeWidth="0.6" />
+        </g>
+        {/* knife */}
+        <Wash d="M122.4 9 C126.8 13 127.4 24 125.4 33 H122.4 Z" color={paper} opacity={0} />
+        <path d="M122.4 9 C127.2 13 127.8 24 125.6 33 L122.6 33 Z" {...pen} />
+        <path d="M123.6 13 Q125.2 20 124.6 29" {...fine} />
+        <Wash d="M122.2 34 Q121.6 50 122.2 65 Q123.8 67.6 125.4 65 Q126 50 125.4 34 Z" color={brass} opacity={0.35} />
+        <path d="M122.2 33 Q121.6 50 122.2 65 Q123.8 67.8 125.4 65 Q126 50 125.6 33" {...pen} />
+        <path d="M121.8 36.5 H125.9" {...fine} />
+        <Hatch lines={[[124.9, 42, 125.2, 46], [124.9, 49, 125.2, 53], [124.9, 56, 125.2, 60]]} />
       </g>
     </svg>
   );
 }
 
-/** One elf walking right, feet at the origin. `children` are drawn on top (props held in front). */
+/** One elf walking right, feet at the origin, drawn in pen and wash. `children` are drawn on top (props held in front). */
 function WalkingElf({ tunic, hat, arms, children }: { tunic: string; hat: string; arms: string; children?: React.ReactNode }) {
+  const body = 'M-5.6 -11 L-4.2 -22.6 Q0 -24.4 4.2 -22.6 L5.8 -11 Q2 -9 0 -10.4 Q-2 -9 -5.6 -11 Z';
+  const cap = 'M-5.2 -31 Q0 -34.6 5.2 -31 Q4.4 -39 -0.6 -41.6 Q6 -43 11 -38.8 Q4 -40.8 -5.2 -31 Z';
   return (
     <g>
-      {/* legs and pointy shoes */}
-      <path d="M-2 -12 L-5 -2 M2 -12 L4 -2" {...line} />
-      <path d="M-8 -2.6 Q-5 -4 -2.5 -2.4 L-2.5 -0.4 H-7.5 Q-9.5 -0.6 -9.8 -3.2 Z" fill={wine} stroke={ink} strokeWidth="0.7" strokeLinejoin="round" />
-      <path d="M1.5 -2.4 Q4.5 -4 6.5 -2.6 Q8.5 -3.2 9.4 -4.6 Q9.6 -0.8 7 -0.4 H1.5 Z" fill={wine} stroke={ink} strokeWidth="0.7" strokeLinejoin="round" />
-      {/* tunic, belt, collar */}
-      <path d="M-7 -11 L-5 -23 Q0 -25 5 -23 L7 -11 Q0 -9 -7 -11 Z" fill={tunic} fillOpacity="0.85" stroke={ink} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M-6 -15 Q0 -13.5 6 -15" stroke={ink} strokeWidth="1.2" fill="none" />
-      <path d="M-5.5 -23.5 L-3.6 -20.6 L-1.8 -23.2 L0 -20.4 L1.8 -23.2 L3.6 -20.6 L5.5 -23.5 Q0 -25.5 -5.5 -23.5 Z" fill={brass} stroke={ink} strokeWidth="0.6" strokeLinejoin="round" />
-      <path d={arms} {...line} />
-      {/* head, pointy ear, rosy cheek */}
-      <path d="M-5.6 -30 L-9 -32.5 L-5.2 -27.6" {...line} fill={paper} />
-      <circle cx="0" cy="-29.5" r="5.4" fill={paper} stroke={ink} strokeWidth="1.1" />
-      <circle cx="2.4" cy="-30.4" r="0.7" fill={ink} />
-      <path d="M1.6 -27.6 q1.2 0.9 2.4 0" {...line} strokeWidth="0.7" />
-      <circle cx="-1" cy="-28" r="1.2" fill={wine} fillOpacity="0.3" />
+      {/* legs and curled shoes */}
+      <path d="M-1.8 -11 Q-3 -6.5 -4.4 -2.4 M1.8 -11 Q2.6 -6.5 3.4 -2.4" {...pen} />
+      <Wash d="M-7.4 -2.6 Q-4.6 -3.8 -2.6 -2.2 L-2.8 -0.6 H-7 Q-9 -0.8 -9.4 -2.8 Z" color={wine} opacity={0.5} />
+      <path d="M-2.6 -2.2 Q-4.6 -3.8 -7.4 -2.6 Q-9 -2.4 -9.6 -4 Q-10 -2 -8.6 -0.8 H-2.8 Z" {...pen} />
+      <Wash d="M1.6 -2.4 Q4.4 -3.6 6.4 -2.4 Q8 -2.6 8.8 -3.8 Q9 -0.8 6.6 -0.6 H1.6 Z" color={wine} opacity={0.5} />
+      <path d="M1.6 -2.4 Q4.4 -3.6 6.4 -2.4 Q8 -2.6 8.8 -4 Q9.2 -0.8 6.6 -0.6 H1.6 Z" {...pen} />
+      {/* tunic with a belt and a scalloped collar */}
+      <Wash d={body} color={tunic} opacity={0.5} />
+      <path d={body} {...pen} />
+      <Hatch lines={[[3.6, -21, 5, -17], [4, -18, 5.4, -14.4], [3.4, -14, 4.6, -11.4]]} />
+      <path d="M-5.2 -15 Q0 -13.8 5.2 -15" stroke={ink} strokeWidth="0.9" fill="none" opacity="0.8" />
+      <Wash d="M-4.6 -23 Q-3.4 -20.6 -1.6 -22.4 Q0 -20.2 1.6 -22.4 Q3.4 -20.6 4.6 -23 Q0 -24.8 -4.6 -23 Z" color={brass} opacity={0.6} />
+      <path d="M-4.6 -23 Q-3.4 -20.6 -1.6 -22.4 Q0 -20.2 1.6 -22.4 Q3.4 -20.6 4.6 -23" {...pen} strokeWidth={0.55} />
+      <path d={arms} {...pen} />
+      {/* head, pointed ear, a hint of a face */}
+      <path d="M-4.8 -29.4 L-8.4 -31.6 L-4.6 -27" {...pen} fill={paper} />
+      <circle cx="0" cy="-28.6" r="4.6" fill={paper} />
+      <circle cx="0" cy="-28.6" r="4.6" {...pen} />
+      <circle cx="2.1" cy="-29.4" r="0.45" fill={ink} />
+      <path d="M1.4 -26.9 q0.9 0.6 1.8 0" {...pen} strokeWidth={0.45} />
+      <circle cx="-0.8" cy="-27.2" r="1.1" fill={wine} fillOpacity="0.22" />
       {/* floppy hat with a bobble */}
-      <path d="M-6 -32 Q0 -36 6 -32 Q5 -40 -1 -43 Q7 -44 12 -40 Q4 -42 -6 -32 Z" fill={hat} stroke={ink} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M-6.4 -32 Q0 -35.6 6.4 -32" stroke={brass} strokeWidth="1.6" strokeLinecap="round" fill="none" />
-      <circle cx="12.4" cy="-39.8" r="1.8" fill={brass} stroke={ink} strokeWidth="0.5" />
+      <Wash d={cap} color={hat} opacity={0.55} />
+      <path d={cap} {...pen} fill={paper} fillOpacity={0} />
+      <Hatch lines={[[1.5, -37.5, 3.5, -35], [3, -38.4, 5, -36], [-1, -35.5, 0.6, -33.4]]} />
+      <path d="M-5.6 -31 Q0 -34.4 5.6 -31" stroke={brass} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.8" />
+      <circle cx="11.4" cy="-38.6" r="1.5" fill={brass} fillOpacity="0.55" stroke={ink} strokeWidth="0.5" />
       {children}
     </g>
   );
@@ -320,126 +391,159 @@ function WalkingElf({ tunic, hat, arms, children }: { tunic: string; hat: string
 
 /** Four elves getting the party ready: a lantern, the guest list scroll, a stack of presents, and the garland. */
 export function ElvesParade({ className = '' }: Art) {
+  const id = `sk-${useId()}`;
+  const star = (x: number, y: number, r = 2.2) =>
+    `M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3} Z`;
   return (
-    <svg viewBox="0 18 236 62" className={className} aria-hidden>
-      {/* lantern */}
-      <g transform="translate(26 76)">
-        <WalkingElf tunic={wine} hat={wine} arms="M1 -21 L9 -25 M-1 -21 L-6 -16">
-          <path d="M9 -25 V-22.5" {...line} strokeWidth="0.8" />
-          <path d="M6 -22.5 L9 -25.2 L12 -22.5 Z" fill={brass} stroke={ink} strokeWidth="0.7" strokeLinejoin="round" />
-          <rect x="6.6" y="-22.5" width="4.8" height="7" rx="0.6" fill={paper} stroke={ink} strokeWidth="0.8" />
-          <ellipse cx="9" cy="-18.6" rx="1" ry="1.8" fill={brass} />
-          <path d="M14 -21 h1.8 M14 -17 h1.8 M3.6 -19 h1.4" stroke={brass} strokeWidth="0.7" strokeLinecap="round" />
-        </WalkingElf>
-      </g>
-      {/* the scroll (the guest list) */}
-      <g transform="translate(80 76)">
-        <WalkingElf tunic={brass} hat={pine} arms="M1 -21 L7 -22.5 M-1 -21 L5 -19">
-          <path d="M6 -25 H14 Q13 -12 19 -3.5 H32 Q34.5 -1.8 32 0 H17 Q8 -10 6 -25 Z" fill={paper} stroke={ink} strokeWidth="0.9" strokeLinejoin="round" />
-          <rect x="4.6" y="-27" width="10.8" height="2.6" rx="1.3" fill={paper} stroke={ink} strokeWidth="0.9" />
-          <path d="M8.4 -21.5 q1 -0.8 2 0 t2 0 M9 -17.5 q1 -0.8 2 0 t2 0 M10.6 -13.5 q1 -0.8 2 0 t2 0 M13 -9.5 q1 -0.8 2 0 t2 0 M19 -2 q1 -0.8 2 0 t2 0 t2 0 t2 0" stroke={brass} strokeWidth="0.7" fill="none" strokeLinecap="round" />
-        </WalkingElf>
-      </g>
-      {/* presents */}
-      <g transform="translate(140 76)">
-        <WalkingElf tunic={pine} hat={wine} arms="M1 -21 L6 -18.5 M-1 -21 L5 -16">
-          <rect x="5" y="-21" width="12" height="7.5" rx="0.6" fill={paper} stroke={ink} strokeWidth="0.9" />
-          <path d="M11 -21 V-13.5 M5 -17.2 H17" stroke={wine} strokeWidth="1" />
-          <rect x="6" y="-27.5" width="10" height="6.5" rx="0.6" fill={brass} fillOpacity="0.5" stroke={ink} strokeWidth="0.9" />
-          <path d="M11 -27.5 V-21" stroke={wine} strokeWidth="1" />
-          <rect x="7.4" y="-33" width="7.2" height="5.5" rx="0.6" fill={wine} fillOpacity="0.85" stroke={ink} strokeWidth="0.9" />
-          <path d="M11 -33 V-27.5" stroke={brass} strokeWidth="1" />
-          <path d="M11 -33 Q8 -36.5 9 -33 M11 -33 Q14 -36.5 13 -33" stroke={brass} strokeWidth="0.9" fill="none" />
-          <path d="M20 -31 l0.8 1.8 1.8 0.8 -1.8 0.8 -0.8 1.8 -0.8 -1.8 -1.8 -0.8 1.8 -0.8 z" fill={wine} />
-        </WalkingElf>
-      </g>
-      {/* hanging the garland, arms up */}
-      <g transform="translate(200 76)">
-        <WalkingElf tunic={pine} hat={brass} arms="M-3 -22 L-7 -35 M3 -22 L7 -37" />
-        <path d="M-30 -48 Q-18 -34 -7 -36 Q0 -38.5 7 -38 Q20 -36 30 -50" stroke={ink} strokeWidth="0.8" fill="none" />
-        <g stroke={pine} strokeWidth="0.8" strokeLinecap="round">
-          <path d="M-27 -45 l-2.5 1.5 M-27 -45 l1 -2.8 M-22 -40.5 l-2 2.2 M-22 -40.5 l1.8 -2.4 M22 -40 l2 2.3 M22 -40 l-1.6 -2.5 M27 -45.5 l2.6 1.2 M27 -45.5 l-1 -2.8" />
+    <svg viewBox="0 16 236 64" className={className} aria-hidden>
+      <Sketchy id={id} />
+      <g filter={`url(#${id})`}>
+        {/* a lantern */}
+        <g transform="translate(26 76)">
+          <WalkingElf tunic={wine} hat={wine} arms="M1 -21 Q5 -23 9 -24.6 M-1 -21 Q-4 -18 -6 -15.6">
+            <path d="M9 -24.6 V-23" {...pen} strokeWidth={0.5} />
+            <path d="M6.2 -23 L9 -25.4 L11.8 -23 Z" {...pen} strokeWidth={0.55} />
+            <Wash d="M6.8 -23 H11.2 V-16 H6.8 Z" color={brass} opacity={0.35} />
+            <path d="M6.8 -23 H11.2 V-16 H6.8 Z M9 -23 V-16" {...pen} strokeWidth={0.5} />
+            <path d="M9 -20.8 Q10 -19.4 9 -18 Q8 -19.4 9 -20.8 Z" fill={brass} />
+            <path d="M13.8 -21.4 l1.6 -0.6 M14 -18.6 h1.8 M13.8 -16 l1.6 0.6" stroke={brass} strokeWidth="0.5" strokeLinecap="round" />
+          </WalkingElf>
         </g>
-        <g fill={brass}>
-          <path d="M-16 -33 l0.8 1.8 1.8 0.8 -1.8 0.8 -0.8 1.8 -0.8 -1.8 -1.8 -0.8 1.8 -0.8 z" />
-          <path d="M15 -33.2 l0.8 1.8 1.8 0.8 -1.8 0.8 -0.8 1.8 -0.8 -1.8 -1.8 -0.8 1.8 -0.8 z" />
+        {/* the guest list scroll */}
+        <g transform="translate(80 76)">
+          <WalkingElf tunic={brass} hat={pine} arms="M1 -21 Q4 -22 7 -22.6 M-1 -21 Q2 -19.6 5.4 -19">
+            <path d="M6 -24.6 Q14 -25 14 -25 Q12.6 -12 19 -3.8 Q26 -3.4 33 -3.6 Q35 -2 33 -0.4 Q24 0 17 -0.2 Q8.4 -10 6 -24.6 Z" fill={paper} />
+            <path d="M6 -24.6 Q14 -25 14 -25 Q12.6 -12 19 -3.8 Q26 -3.4 33 -3.6 Q35 -2 33 -0.4 Q24 0 17 -0.2 Q8.4 -10 6 -24.6 Z" {...pen} />
+            <path d="M5 -26.2 Q10 -27 15.4 -26.2 Q16 -24.6 15 -24.2 Q10 -24.8 5.2 -24.4 Q4.4 -25.2 5 -26.2 Z" {...pen} strokeWidth={0.55} fill={paper} />
+            <path d="M8.2 -21.4 q0.8 -0.7 1.6 0 t1.6 0 M8.8 -18 q0.8 -0.7 1.6 0 t1.6 0 M10 -14.4 q0.8 -0.7 1.6 0 t1.6 0 M12 -10.8 q0.8 -0.7 1.6 0 t1.6 0 M20.4 -2 q0.8 -0.7 1.6 0 t1.6 0 t1.6 0 t1.6 0" stroke={brass} strokeWidth="0.5" fill="none" strokeLinecap="round" />
+          </WalkingElf>
         </g>
-        <path d="M-16 -36.2 V-33 M15 -36.6 V-33.2" stroke={ink} strokeWidth="0.5" />
-        <g fill={wine}>
-          <circle cx="-11" cy="-35.6" r="1" />
-          <circle cx="11" cy="-37.4" r="1" />
+        {/* a stack of presents */}
+        <g transform="translate(140 76)">
+          <WalkingElf tunic={pine} hat={wine} arms="M1 -21 Q4 -19.6 6 -18.6 M-1 -21 Q2 -18 5.4 -16.4">
+            <Wash d="M5 -21 H17 V-13.6 H5 Z" color={paper} opacity={0} />
+            <path d="M5 -21 H17 V-13.6 H5 Z" {...pen} fill={paper} />
+            <path d="M11 -21 V-13.6 M5 -17.3 H17" stroke={wine} strokeWidth="0.7" />
+            <Wash d="M6 -27.4 H16 V-21 H6 Z" color={brass} opacity={0.45} />
+            <path d="M6 -27.4 H16 V-21 H6 Z" {...pen} />
+            <path d="M11 -27.4 V-21" stroke={wine} strokeWidth="0.7" />
+            <Wash d="M7.4 -32.8 H14.6 V-27.4 H7.4 Z" color={wine} opacity={0.5} />
+            <path d="M7.4 -32.8 H14.6 V-27.4 H7.4 Z" {...pen} />
+            <path d="M11 -32.8 V-27.4" stroke={brass} strokeWidth="0.7" />
+            <path d="M11 -32.8 Q8 -36.4 9 -32.8 M11 -32.8 Q14 -36.4 13 -32.8" stroke={wine} strokeWidth="0.6" fill="none" />
+            <Hatch lines={[[15, -20, 16.4, -18], [15, -17, 16.4, -15], [14.6, -26, 15.6, -24], [13.4, -31.4, 14.2, -30]]} />
+          </WalkingElf>
+        </g>
+        {/* hanging the garland */}
+        <g transform="translate(200 76)">
+          <WalkingElf tunic={pine} hat={brass} arms="M-3 -21.6 Q-5.6 -28 -7 -35 M3 -21.6 Q5.4 -29 7 -37" />
+          <path d="M-31 -49 Q-19 -34 -7 -35.6 Q0 -38 7 -37.6 Q20 -36 31 -51" {...pen} strokeWidth={0.55} />
+          <path
+            d={[-28, -25, -22, -19, -15, -11, 11, 15, 19, 23, 27].map((x) => {
+              const y = x < 0 ? -49 + ((x + 31) / 24) ** 1.6 * 13 : -37.4 - ((x - 7) / 24) ** 1.6 * 13;
+              return `M${x} ${y} l-2.4 -1.6 M${x} ${y} l-0.6 2.6 M${x} ${y} l2.2 -1.8`;
+            }).join(' ')}
+            stroke={pine}
+            strokeWidth="0.45"
+            strokeLinecap="round"
+          />
+          <path d="M-16 -37.6 V-34.4 M15 -37.2 V-34 M-2 -37 V-34.4" stroke={ink} strokeWidth="0.35" />
+          {[star(-16, -32.2), star(15, -31.8), star(-2, -32.4, 1.7)].map((d, i) => (
+            <g key={i}>
+              <Wash d={d} color={brass} opacity={0.6} />
+              <path d={d} {...pen} strokeWidth={0.45} />
+            </g>
+          ))}
         </g>
       </g>
     </svg>
   );
 }
 
-/** Two brass bells tied with a burgundy bow, on a pine swag with holly and hanging stars. */
+/** Two brass bells tied with a burgundy bow, on a pine swag with holly and hanging stars, like an engraving. */
 export function Bells({ className = '' }: Art) {
+  const id = `sk-${useId()}`;
   // Points along the swag (a quadratic curve), for the needles, holly and stars.
   const at = (t: number) => {
     const u = 1 - t;
-    return { x: u * u * 6 + 2 * u * t * 80 + t * t * 154, y: u * u * 12 + 2 * u * t * 34 + t * t * 12 };
+    return { x: u * u * 4 + 2 * u * t * 80 + t * t * 156, y: u * u * 12 + 2 * u * t * 30 + t * t * 12 };
   };
-  const needles = Array.from({ length: 24 }, (_, i) => at(0.02 + i * 0.04));
+  const sprig = (t0: number, t1: number) =>
+    Array.from({ length: 22 }, (_, i) => {
+      const p = at(t0 + ((t1 - t0) * i) / 21);
+      const dir = t0 < 0.5 ? 1 : -1;
+      const len = 4.2 - Math.abs(i - 11) * 0.12;
+      return `M${p.x} ${p.y} l${-dir * len * 0.7} ${-len * 0.75} M${p.x} ${p.y} l${-dir * len * 0.75} ${len * 0.6} M${p.x} ${p.y} l${-dir * len * 0.2} ${-len}`;
+    }).join(' ');
+  const bellShape = 'M-8.6 7.6 C-8.6 -1 -6.6 -9.6 0 -10.6 C6.6 -9.6 8.6 -1 8.6 7.6 C10.4 8.4 10.4 10.4 8.6 10.6 H-8.6 C-10.4 10.4 -10.4 8.4 -8.6 7.6 Z';
   const bell = (x: number, tilt: number) => (
-    <g transform={`translate(${x} 38) rotate(${tilt})`}>
-      <path d="M-9 8 C-9 -1 -7 -10 0 -11 C7 -10 9 -1 9 8 C11 9 11 11 9 11 H-9 C-11 11 -11 9 -9 8 Z" fill={brass} fillOpacity="0.6" stroke={ink} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M-5 -4 Q-6 2 -6 7" stroke={paper} strokeOpacity="0.7" strokeWidth="1" strokeLinecap="round" fill="none" />
-      <path d="M-9 8 H9" stroke={ink} strokeWidth="0.6" opacity="0.6" />
-      <circle cx="0" cy="12.6" r="2" fill={ink} opacity="0.8" />
-      <path d="M0 -11 V-13" {...line} />
+    <g transform={`translate(${x} 37) rotate(${tilt})`}>
+      <Wash d={bellShape} color={brass} opacity={0.5} />
+      <path d={bellShape} {...pen} />
+      <path d="M-8.6 7.6 H8.6 M-8.8 9 H8.8" {...pen} strokeWidth={0.45} />
+      <path d="M-4.8 -6 Q-6.2 0 -6.2 6" stroke={paper} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.8" />
+      <Hatch lines={[[3, -8.4, 4.6, -6.2], [4.6, -6, 6.2, -3.2], [5.6, -3, 7, 0], [6.2, 0, 7.6, 3.4], [6.6, 3.4, 7.8, 6.6], [2.4, -4, 3.6, 0.4], [3, 1, 4, 5.6]]} />
+      <path d="M0 -10.6 V-12.6" {...pen} />
+      <circle cx="0" cy="12.2" r="1.7" fill={brass} fillOpacity="0.4" stroke={ink} strokeWidth="0.6" />
     </g>
   );
-  return (
-    <svg viewBox="0 0 160 62" className={className} aria-hidden>
-      {/* pine swag */}
-      <path d="M6 12 Q80 34 154 12" stroke={ink} strokeWidth="0.8" fill="none" />
-      <g stroke={pine} strokeWidth="0.7" strokeLinecap="round">
-        {needles.map((p, i) => (
-          <path key={i} d={`M${p.x} ${p.y} l-2.4 -2.8 M${p.x} ${p.y} l-2.4 2.6 M${p.x + 1.6} ${p.y} l-1.8 -2.2 M${p.x + 1.6} ${p.y} l-1.8 2`} />
+  const holly = (t: number) => {
+    const p = at(t);
+    const leaf = (s: number) =>
+      `M${p.x} ${p.y} Q${p.x + s * 2} ${p.y - 3} ${p.x + s * 3} ${p.y - 3.2} Q${p.x + s * 4} ${p.y - 5} ${p.x + s * 5.4} ${p.y - 4.6} Q${p.x + s * 6.2} ${p.y - 6.4} ${p.x + s * 8.4} ${p.y - 7.6} Q${p.x + s * 7} ${p.y - 3.4} ${p.x + s * 5.6} ${p.y - 2.6} Q${p.x + s * 4.4} ${p.y - 0.6} ${p.x + s * 3} ${p.y - 1} Q${p.x + s * 1.6} ${p.y + 0.4} ${p.x} ${p.y} Z`;
+    return (
+      <g key={t}>
+        {[-1, 1].map((s) => (
+          <g key={s}>
+            <Wash d={leaf(s)} color={pine} opacity={0.5} />
+            <path d={leaf(s)} {...pen} strokeWidth={0.5} />
+            <path d={`M${p.x} ${p.y} Q${p.x + s * 4} ${p.y - 2.6} ${p.x + s * 7.6} ${p.y - 6.8}`} {...fine} />
+          </g>
+        ))}
+        {[
+          [-1.3, -0.6],
+          [1.3, -0.6],
+          [0, -2.6],
+        ].map(([dx, dy], i) => (
+          <circle key={i} cx={p.x + dx} cy={p.y + dy} r="1.3" fill={wine} fillOpacity="0.6" stroke={wine} strokeWidth="0.5" />
         ))}
       </g>
-      {/* holly and berries */}
-      {[0.2, 0.8].map((t) => {
-        const p = at(t);
-        return (
-          <g key={t}>
-            <path d={`M${p.x} ${p.y} C${p.x - 3} ${p.y - 5} ${p.x - 8} ${p.y - 4} ${p.x - 9} ${p.y - 8} C${p.x - 4} ${p.y - 9} ${p.x} ${p.y - 6} ${p.x} ${p.y} Z`} fill={pine} />
-            <path d={`M${p.x} ${p.y} C${p.x + 3} ${p.y - 5} ${p.x + 8} ${p.y - 4} ${p.x + 9} ${p.y - 8} C${p.x + 4} ${p.y - 9} ${p.x} ${p.y - 6} ${p.x} ${p.y} Z`} fill={pine} />
-            <g fill={wine}>
-              <circle cx={p.x - 1.4} cy={p.y - 1.2} r="1.4" />
-              <circle cx={p.x + 1.4} cy={p.y - 1.2} r="1.4" />
-              <circle cx={p.x} cy={p.y - 3.2} r="1.4" />
+    );
+  };
+  const star = (x: number, y: number, r = 2.4) =>
+    `M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3} Z`;
+  const bow = 'M80 23 C73.5 15.5 65.5 17 67 22.6 C68.5 27.4 75.5 26 80 23 Z M80 23 C86.5 15.5 94.5 17 93 22.6 C91.5 27.4 84.5 26 80 23 Z';
+  return (
+    <svg viewBox="0 0 160 60" className={className} aria-hidden>
+      <Sketchy id={id} />
+      <g filter={`url(#${id})`}>
+        {/* the swag: cord, then fine pine needles */}
+        <path d="M4 12 Q80 30 156 12" {...pen} strokeWidth={0.5} />
+        <path d={`${sprig(0.02, 0.44)} ${sprig(0.56, 0.98)}`} stroke={pine} strokeWidth="0.45" strokeLinecap="round" fill="none" />
+        {holly(0.18)}
+        {holly(0.82)}
+        {/* hanging stars on threads */}
+        {[0.08, 0.32, 0.68, 0.92].map((t, i) => {
+          const p = at(t);
+          const y = p.y + (i % 2 ? 9 : 13);
+          const d = star(p.x, y);
+          return (
+            <g key={t}>
+              <path d={`M${p.x} ${p.y} V${y - 2.4}`} stroke={ink} strokeWidth="0.35" />
+              <Wash d={d} color={brass} opacity={0.55} />
+              <path d={d} {...pen} strokeWidth={0.45} />
             </g>
-          </g>
-        );
-      })}
-      {/* hanging stars */}
-      {[0.1, 0.32, 0.68, 0.9].map((t, i) => {
-        const p = at(t);
-        const drop = i % 2 ? 9 : 13;
-        const y = p.y + drop;
-        return (
-          <g key={t}>
-            <path d={`M${p.x} ${p.y} V${y - 2.6}`} stroke={ink} strokeWidth="0.5" />
-            <path
-              d={`M${p.x} ${y - 3} l1 2 2.2 0.3 -1.6 1.5 0.4 2.2 -2 -1.1 -2 1.1 0.4 -2.2 -1.6 -1.5 2.2 -0.3 z`}
-              fill={brass}
-              stroke={ink}
-              strokeWidth="0.4"
-              strokeLinejoin="round"
-            />
-          </g>
-        );
-      })}
-      {/* the bells, then the bow on top */}
-      {bell(72, 12)}
-      {bell(88, -12)}
-      <path d="M80 24 C74 17 66 18 67 23 C68 28 75 27 80 24 Z" fill={wine} stroke={ink} strokeWidth="0.7" strokeLinejoin="round" />
-      <path d="M80 24 C86 17 94 18 93 23 C92 28 85 27 80 24 Z" fill={wine} stroke={ink} strokeWidth="0.7" strokeLinejoin="round" />
-      <path d="M79 25 L75 32 M81 25 L85 32" stroke={wine} strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="80" cy="24" r="2" fill={wine} stroke={ink} strokeWidth="0.6" />
+          );
+        })}
+        {/* the bells, then the bow on top */}
+        {bell(72.4, 12)}
+        {bell(87.6, -12)}
+        <Wash d={bow} color={wine} opacity={0.5} />
+        <path d={bow} {...pen} stroke={wine} strokeWidth={0.7} />
+        <path d="M70 21 Q74 20.6 78 22.6 M90 21 Q86 20.6 82 22.6" stroke={wine} strokeWidth="0.4" fill="none" />
+        <path d="M79 24 Q76.6 28.4 74.4 32.6 Q76 31.8 76.6 33.4 M81 24 Q83.4 28.6 85.6 32.6 Q84 31.9 83.4 33.4" stroke={wine} strokeWidth="0.65" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse cx="80" cy="23.2" rx="1.7" ry="1.5" fill={wine} fillOpacity="0.6" stroke={wine} strokeWidth="0.6" />
+      </g>
     </svg>
   );
 }

@@ -9,7 +9,7 @@ import { MODEL, callerId, fallbackParams, json, rateLimited } from './_lib/guard
 
 const COURSE_LABEL = {
   mains: 'a main course',
-  sides: 'a side dish or salad',
+  sides: 'a Christmas side dish (roast potatoes, vegetables, stuffing, trimmings)',
   desserts: 'a dessert',
   drinks: 'a drink (alcoholic or not)',
 } as const;

@@ -5,7 +5,7 @@ import {
   Leaf,
   Martini,
   MilkOff,
-  Salad,
+  Carrot,
   Sprout,
   WheatOff,
   Wine,
@@ -35,10 +35,10 @@ export const CATEGORIES: CategoryMeta[] = [
   {
     id: 'sides',
     numeral: 'II',
-    label: 'Sides & Salads',
+    label: 'Sides',
     short: 'Sides',
-    emoji: '🥗',
-    icon: Salad,
+    emoji: '🥔',
+    icon: Carrot,
     empty: 'No sides yet. Every roast needs a sidekick.',
   },
   {

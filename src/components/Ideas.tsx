@@ -18,7 +18,7 @@ export interface PickedIdea {
 
 const COURSE_LABEL: Record<IdeaCourse, string> = {
   mains: 'Mains',
-  sides: 'Sides & Salads',
+  sides: 'Sides',
   desserts: 'Desserts',
   drinks: 'Drinks',
 };

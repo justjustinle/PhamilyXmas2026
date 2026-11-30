@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CATEGORIES, LIMITS, TAG_BY_ID } from '../lib/constants';
 import { celebrate } from '../lib/motion';
@@ -29,7 +30,8 @@ export function DishForm({
   onDelete,
   onRecipeHelp,
 }: {
-  onRecipeHelp: (dishName: string) => void;
+  /** Open the recipe for this dish (generated straight away), where it can also be claimed. */
+  onRecipeHelp: (dishName: string, category: CategoryId) => void;
   target: DishFormTarget | null;
   onClose: () => void;
   onSaved: (isNew: boolean) => void;
@@ -142,7 +144,7 @@ export function DishForm({
             maxLength={LIMITS.dish}
             autoComplete="off"
             enterKeyHint="next"
-            placeholder="E.g. Garlic butter prawns"
+            placeholder="E.g. Roasted potatoes"
             aria-invalid={!!error}
             aria-describedby={lookalikes.length ? 'dish-similar' : undefined}
           />
@@ -154,18 +156,6 @@ export function DishForm({
             >
               {confirmSimilar ? `Are you sure? ${lookalikeText}.` : `Heads up: ${lookalikeText}.`}
             </p>
-          )}
-          {!editing && !(target?.kind === 'new' && (target.fromRecipe || target.fromIdea)) && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onRecipeHelp(dish.trim());
-              }}
-              className="mt-2 min-h-11 text-[0.8125rem] text-ink-soft underline decoration-rule underline-offset-4 hover:text-wine"
-            >
-              Cooking for a crowd? Scale a recipe
-            </button>
           )}
         </Field>
 
@@ -184,20 +174,24 @@ export function DishForm({
           </select>
         </Field>
 
-        <Field label="Notes" hint="optional" htmlFor="dish-notes" count={notes.length} max={LIMITS.notes}>
-          <input
-            id="dish-notes"
-            className={inputClass}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={LIMITS.notes}
-            placeholder="E.g. Needs 15 minutes in the oven"
-          />
-        </Field>
-
         <Button type="submit" arrow className="w-full">
           {confirmSimilar ? 'Yes, add it anyway' : editing ? 'Save changes' : 'Claim it'}
         </Button>
+        {!editing && (
+          <Button
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() => {
+              const d = dish.trim().replace(/\s+/g, ' ');
+              if (!d) return setError('Type a dish first, and we’ll find you a recipe.');
+              onClose();
+              onRecipeHelp(d, category);
+            }}
+          >
+            <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
+            Generate a recipe
+          </Button>
+        )}
         {editing && (
           <div className="mt-4 text-center">
             <Button

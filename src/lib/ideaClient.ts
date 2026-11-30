@@ -18,7 +18,7 @@ const SAMPLE_IDEAS: Record<IdeaCourse, Idea[]> = {
     { dish_name: 'Honey-Roast Carrots & Parsnips', description: 'Sweet, glossy and simple to make in a big tray.' },
     { dish_name: 'Sage & Onion Stuffing', description: 'Baked in a tray so everyone gets a crispy corner.' },
     { dish_name: 'Pigs in Blankets', description: 'Always the first plate to empty. Bring more than you think.' },
-    { dish_name: 'Winter Slaw with Clementine', description: 'Fresh and crunchy, cutting through all the richness.' },
+    { dish_name: 'Brussels Sprouts with Chestnuts', description: 'Buttery, nutty and the sprouts even the sceptics eat.' },
     { dish_name: 'Braised Red Cabbage', description: 'Sweet, spiced and even better made the day before.' },
   ],
   desserts: [

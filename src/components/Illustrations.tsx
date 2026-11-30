@@ -193,11 +193,18 @@ export function CourseIcon({ course, className = '' }: { course: 'mains' | 'side
     );
   if (course === 'sides')
     return (
+      // Roast potatoes piled in a roasting dish, with a sprig of rosemary.
       <svg viewBox="0 0 34 26" className={className} aria-hidden>
-        <path d="M4 13 h26 c-1 7 -6 11 -13 11 c-7 0 -12 -4 -13 -11 z" {...line} />
-        <path d="M9 12 c2 -4 6 -5 8 -3 c2 -3 7 -2 8 3" fill={pine} fillOpacity="0.25" stroke={pine} strokeWidth="1" />
-        <circle cx="13" cy="10.5" r="1.4" fill={wine} />
-        <circle cx="21" cy="10" r="1.3" fill={wine} />
+        <g fill={brass} fillOpacity="0.45" stroke={ink} strokeWidth="0.9" strokeLinejoin="round">
+          <path d="M6.5 15.5 C6 11.5 9 10 11.5 10.6 C14 11.2 14.6 14 13.6 15.8 Z" />
+          <path d="M19.8 15.8 C19 12.5 21.5 10.4 24.2 11 C26.8 11.6 27.6 14.2 26.8 15.8 Z" />
+          <path d="M12.4 15.8 C11.8 10.5 15 8 18 8.6 C21 9.2 22 12.4 20.8 15.8 Z" />
+        </g>
+        <path d="M14.5 11 q1.2 -.8 2.4 -.4 M22.4 12.6 q1 -.5 1.9 0" stroke={paper} strokeWidth="0.9" strokeLinecap="round" fill="none" />
+        <path d="M3.5 15.5 h27 l-2 6.5 h-23 z" fill={paper} stroke={ink} strokeWidth="1" strokeLinejoin="round" />
+        <path d="M2 15.5 h30" {...line} />
+        <path d="M24 9.5 L30 4.5" stroke={pine} strokeWidth="0.9" strokeLinecap="round" />
+        <path d="M25.5 8.2 l-.8 -1.6 M27 7 l-.8 -1.6 M28.5 5.7 l-.8 -1.5 M25.5 8.2 l1.6 .5 M27 7 l1.6 .5 M28.5 5.7 l1.5 .5" stroke={pine} strokeWidth="0.8" strokeLinecap="round" />
       </svg>
     );
   if (course === 'desserts')

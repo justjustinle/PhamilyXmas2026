@@ -12,6 +12,7 @@ import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
 import { Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
 import { Sprig } from './components/Ornaments';
+import { LIMITS } from './lib/constants';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
 import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
 import { initialRecoveryCode, usePotluck } from './state/potluck';
@@ -34,6 +35,8 @@ export default function App() {
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [recipeDish, setRecipeDish] = useState('');
   const [recipeAuto, setRecipeAuto] = useState(false);
+  /** Course chosen before opening the recipe (claim form or idea), kept when claiming from it. */
+  const [recipeCategory, setRecipeCategory] = useState<CategoryId | null>(null);
   const [showDock, setShowDock] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
   // First visit on this phone (no saved name, not arriving via an edit link): show the welcome screen.
@@ -225,6 +228,7 @@ export default function App() {
             <RecipeHelperCard
               onOpen={() => {
                 setRecipeDish('');
+                setRecipeCategory(null);
                 setRecipeAuto(false);
                 setRecipeOpen(true);
               }}
@@ -285,9 +289,10 @@ export default function App() {
           toast.success(isNew ? 'Claimed. Thank you.' : 'Saved.');
         }}
         onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
-        onRecipeHelp={(name) => {
+        onRecipeHelp={(name, category) => {
           setRecipeDish(name);
-          setRecipeAuto(false);
+          setRecipeCategory(category);
+          setRecipeAuto(true);
           setRecipeOpen(true);
         }}
       />
@@ -296,9 +301,17 @@ export default function App() {
         initialDish={recipeDish}
         autoGenerate={recipeAuto}
         onClose={() => setRecipeOpen(false)}
-        onClaim={(c) => {
+        onClaim={async (c) => {
+          // Claim straight from the recipe: no second form to fill in.
           setRecipeOpen(false);
-          setDishTarget({ kind: 'new', fromRecipe: true, dishName: c.dishName, category: c.category, tags: c.tags, notes: c.notes });
+          const ok = await p.saveDish({
+            guest_name: (p.myRsvp?.name || store.get(KEYS.name) || 'A guest').slice(0, LIMITS.name),
+            dish_name: c.dishName.slice(0, LIMITS.dish),
+            category: recipeCategory ?? c.category,
+            tags: c.tags,
+            notes: c.notes.slice(0, LIMITS.notes),
+          });
+          if (ok) toast.success('Claimed. Thank you.');
         }}
       />
       <GuestForm
@@ -313,6 +326,7 @@ export default function App() {
         onPick={(i) => {
           setGeneratorOpen(false);
           setRecipeDish(i.dishName);
+          setRecipeCategory(i.category);
           setRecipeAuto(true);
           setRecipeOpen(true);
         }}

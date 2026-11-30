@@ -37,7 +37,7 @@ Potluck Transport & Reheating Tip: fill transport_tip with specific advice for c
 
 Dietary requirements are strict: if the request says Vegan, Gluten-Free, Nut-Free or Dairy-Free, every ingredient must comply; substitute thoughtfully and name the swap in the ingredient note. Nut-Free also means no nut oils, nut milks or marzipan. Always set tags truthfully from the final ingredient list: vegetarian, vegan, gluten_free, dairy_free when they truly hold; contains_nuts if any nut ingredient remains; contains_alcohol if alcohol remains after cooking or is served uncooked.
 
-Pick category from: mains, sides (sides, salads and nibbles), desserts, drinks.
+Pick category from: mains, sides (roast potatoes, vegetables, stuffing, trimmings and nibbles), desserts, drinks.
 
 Keep steps clear and numbered by order (no numbers in the text itself), 5–10 steps, each one or two sentences. Keep the summary to two sentences. Use British English. If the dish name is not food or drink, interpret it charitably as the closest festive dish.`;
 

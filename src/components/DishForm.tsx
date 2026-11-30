@@ -13,12 +13,8 @@ export type DishFormTarget =
       kind: 'new';
       category?: CategoryId;
       tags?: TagId[];
-      similarTo?: string;
       dishName?: string;
       notes?: string;
-      fromRecipe?: boolean;
-      fromIdea?: boolean;
-      suggestionId?: string;
     }
   | { kind: 'edit'; dish: Dish };
 
@@ -110,8 +106,6 @@ export function DishForm({
       category,
       tags,
       notes: notes.trim().slice(0, LIMITS.notes),
-      // Claiming from a request always takes it off the "Need an idea?" list.
-      ...(target?.kind === 'new' && target.suggestionId ? { suggestion_id: target.suggestionId } : {}),
     };
     if (isNew) celebrate();
     onClose();
@@ -120,13 +114,7 @@ export function DishForm({
   }
 
   const editing = target?.kind === 'edit';
-  const title = editing
-    ? 'Edit your dish'
-    : target?.kind === 'new' && (target.fromRecipe || target.fromIdea)
-      ? 'Bring this dish'
-      : target?.similarTo
-        ? 'Something similar'
-        : 'Claim a dish';
+  const title = editing ? 'Edit your dish' : 'Claim a dish';
 
   return (
     <Sheet open={!!target} onClose={onClose} kicker={editing ? 'The menu' : 'For the table'} title={title}>

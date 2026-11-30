@@ -1,9 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Backend, Dish, DishSuggestion, EventDetails, Rsvp, RowChange } from './types';
+import type { Backend, Dish, EventDetails, Rsvp, RowChange } from './types';
 
 function check(error: { message: string; code?: string } | null) {
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
 }
+
+/** A unique-index clash on the guest list's active names means the name is taken. */
+const nameTaken = (error: { code?: string; message: string } | null) =>
+  error?.code === '23505' && /rsvps_active_name_uidx/.test(error.message);
 
 /** PostgREST returns 200 with zero rows when RLS hides the row, so treat that as "not allowed". */
 function requireRows(data: unknown[] | null) {
@@ -52,21 +56,19 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async fetchAll() {
-      const [ev, dishes, rsvps, suggestions] = await Promise.all([
+      // The active_* views leave out soft-deleted rows.
+      const [ev, dishes, rsvps] = await Promise.all([
         sb.from('event_details').select('*').eq('id', 1).single(),
-        sb.from('dishes').select('*').order('created_at'),
-        sb.from('rsvps').select('*').order('created_at'),
-        sb.from('dish_suggestions').select('*').order('created_at'),
+        sb.from('active_dishes').select('*').order('created_at'),
+        sb.from('active_rsvps').select('*').order('created_at'),
       ]);
       check(ev.error);
       check(dishes.error);
       check(rsvps.error);
-      check(suggestions.error);
       return {
         event: ev.data as EventDetails,
         dishes: (dishes.data ?? []) as Dish[],
         rsvps: (rsvps.data ?? []) as Rsvp[],
-        suggestions: (suggestions.data ?? []) as DishSuggestion[],
       };
     },
 
@@ -78,7 +80,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
 
     subscribe(onChange, onResync, onConnection) {
       onConnection('connecting');
-      const handle = (table: 'dishes' | 'rsvps' | 'event_details' | 'dish_suggestions') => (p: {
+      const handle = (table: 'dishes' | 'rsvps' | 'event_details') => (p: {
         eventType: string;
         new: Record<string, unknown>;
         old: Record<string, unknown>;
@@ -94,11 +96,6 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         .channel('potluck-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dishes' }, handle('dishes'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rsvps' }, handle('rsvps'))
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'dish_suggestions' },
-          handle('dish_suggestions'),
-        )
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'event_details' },
@@ -128,7 +125,6 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           category: d.category,
           tags: d.tags,
           notes: d.notes,
-          suggestion_id: d.suggestion_id,
         });
         check(error);
       } else {
@@ -148,24 +144,26 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       }
     },
 
-    async deleteDish(id) {
-      const { data, error } = await sb.from('dishes').delete().eq('id', id).select('id');
+    async removeDish(id, at) {
+      const { data, error } = await sb.from('dishes').update({ deleted_at: at }).eq('id', id).select('id');
       check(error);
       requireRows(data);
     },
 
     async saveRsvp(r, isNew) {
-      const fields = {
-        name: r.name,
-        status: r.status,
-        extra_people: r.extra_people,
-        dietary: r.dietary,
-      };
+      const fields = { name: r.name };
       if (isNew) {
         const { error } = await sb.from('rsvps').insert({ id: r.id, user_id: r.user_id, ...fields });
+        if (nameTaken(error)) throw new Error('NAME_TAKEN');
         if (error?.code === '23505') {
-          // Already RSVP'd from this identity (e.g. another tab): update instead.
-          const res = await sb.from('rsvps').update(fields).eq('user_id', r.user_id).select('id');
+          // Already on the list from this identity (e.g. another tab): update instead.
+          const res = await sb
+            .from('rsvps')
+            .update(fields)
+            .eq('user_id', r.user_id)
+            .is('deleted_at', null)
+            .select('id');
+          if (nameTaken(res.error)) throw new Error('NAME_TAKEN');
           check(res.error);
           requireRows(res.data);
           return;
@@ -173,34 +171,23 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         check(error);
       } else {
         const { data, error } = await sb.from('rsvps').update(fields).eq('id', r.id).select('id');
+        if (nameTaken(error)) throw new Error('NAME_TAKEN');
         check(error);
         requireRows(data);
       }
     },
 
-    async saveSuggestion(s) {
-      const { error } = await sb.from('dish_suggestions').insert({
-        id: s.id,
-        user_id: s.user_id,
-        suggested_by: s.suggested_by,
-        dish_name: s.dish_name,
-        category: s.category,
-        tags: s.tags,
-        note: s.note,
-      });
-      check(error);
-    },
-
-    async deleteSuggestion(id) {
-      const { data, error } = await sb.from('dish_suggestions').delete().eq('id', id).select('id');
+    async removeRsvp(id, at) {
+      const { data, error } = await sb.from('rsvps').update({ deleted_at: at }).eq('id', id).select('id');
       check(error);
       requireRows(data);
     },
 
-    async deleteRsvp(id) {
-      const { data, error } = await sb.from('rsvps').delete().eq('id', id).select('id');
-      check(error);
-      requireRows(data);
+    async leave(at) {
+      const dishes = await sb.from('dishes').update({ deleted_at: at }).eq('user_id', uid).is('deleted_at', null);
+      check(dishes.error);
+      const rsvp = await sb.from('rsvps').update({ deleted_at: at }).eq('user_id', uid).is('deleted_at', null);
+      check(rsvp.error);
     },
 
     async updateEvent(patch) {
@@ -220,17 +207,41 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       check(error);
     },
 
-    async createRecoveryCode() {
-      const { data, error } = await sb.rpc('create_recovery_code');
-      check(error);
-      return String(data);
+    async fetchRemoved(since) {
+      const [dishes, rsvps] = await Promise.all([
+        sb.from('dishes').select('*').gte('deleted_at', since).order('deleted_at', { ascending: false }),
+        sb.from('rsvps').select('*').gte('deleted_at', since).order('deleted_at', { ascending: false }),
+      ]);
+      check(dishes.error);
+      check(rsvps.error);
+      return { dishes: (dishes.data ?? []) as Dish[], rsvps: (rsvps.data ?? []) as Rsvp[] };
     },
 
-    async redeemRecoveryCode(code) {
-      const { data, error } = await sb.rpc('redeem_recovery_code', { code });
+    async restoreDish(id) {
+      const { data, error } = await sb.from('dishes').update({ deleted_at: null }).eq('id', id).select('id');
       check(error);
-      const res = (data ?? {}) as { name?: string | null };
-      return { name: res.name ?? null, userId: await whoami() };
+      requireRows(data);
+    },
+
+    async restoreRsvp(r) {
+      const { data, error } = await sb.from('rsvps').update({ deleted_at: null }).eq('id', r.id).select('id');
+      if (nameTaken(error)) throw new Error('NAME_TAKEN');
+      if (error?.code === '23505') throw new Error('That guest is already back on the list from another device.');
+      check(error);
+      requireRows(data);
+      if (r.deleted_at) {
+        const res = await sb
+          .from('dishes')
+          .update({ deleted_at: null })
+          .eq('user_id', r.user_id)
+          .eq('deleted_at', r.deleted_at);
+        check(res.error);
+      }
+    },
+
+    async mergeGuests(fromGuest, intoGuest) {
+      const { error } = await sb.rpc('merge_guests', { from_guest: fromGuest, into_guest: intoGuest });
+      check(error);
     },
 
     async joinAs(name) {

@@ -15,10 +15,9 @@ import type {
   Connection,
   Dish,
   DishInput,
-  DishSuggestion,
-  SuggestionInput,
   EventDetails,
   EventPatch,
+  Removed,
   RowChange,
   Rsvp,
   RsvpInput,
@@ -35,7 +34,6 @@ interface State {
   event: EventDetails;
   dishes: Dish[];
   rsvps: Rsvp[];
-  suggestions: DishSuggestion[];
 }
 
 export interface PotluckApi extends State {
@@ -43,17 +41,23 @@ export interface PotluckApi extends State {
   myRsvp: Rsvp | undefined;
   canEdit(row: { user_id: string }): boolean;
   saveDish(input: DishInput, existing?: Dish): Promise<boolean>;
-  deleteDish(dish: Dish): Promise<boolean>;
+  /** Removes a dish (soft delete; a host can restore it). */
+  removeDish(dish: Dish): Promise<boolean>;
   saveRsvp(input: RsvpInput, existing?: Rsvp): Promise<boolean>;
-  deleteRsvp(rsvp: Rsvp): Promise<boolean>;
-  saveSuggestion(input: SuggestionInput): Promise<boolean>;
-  deleteSuggestion(s: DishSuggestion): Promise<boolean>;
+  /** Host: take someone off the guest list (soft delete). */
+  removeRsvp(rsvp: Rsvp): Promise<boolean>;
+  /** Take this guest and their dishes off the board (soft delete; a host can restore them). */
+  leave(): Promise<boolean>;
   updateEvent(patch: EventPatch): Promise<boolean>;
   verifyHostPin(pin: string): Promise<boolean>;
   leaveHost(): Promise<void>;
-  createRecoveryCode(): Promise<string>;
+  /** Host: what was removed in the last `days` days. */
+  fetchRemoved(days: number): Promise<Removed>;
+  restoreDish(dish: Dish): Promise<void>;
+  restoreRsvp(rsvp: Rsvp): Promise<void>;
+  mergeGuests(fromGuest: string, intoGuest: string): Promise<void>;
   accessToken(): Promise<string | null>;
-  /** Become the existing guest with this name, if there is one. */
+  /** After "Yes, that's me": this device becomes the guest on the list with this name. */
   joinAs(name: string): Promise<void>;
   /** Fresh identity on this device ("Not you?"). */
   resetIdentity(): Promise<void>;
@@ -61,14 +65,6 @@ export interface PotluckApi extends State {
 }
 
 const Ctx = createContext<PotluckApi | null>(null);
-
-/** Read (and immediately strip) a #recover=CODE link, once per page load. */
-export const initialRecoveryCode = (() => {
-  const m = window.location.hash.match(/recover=([A-Za-z0-9]+)/);
-  if (!m) return null;
-  history.replaceState(null, '', window.location.pathname + window.location.search);
-  return m[1];
-})();
 
 export function PotluckProvider({ children }: { children: ReactNode }) {
   const backend = useMemo(() => createBackend(), []);
@@ -82,7 +78,6 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
     event: DEFAULT_EVENT,
     dishes: [],
     rsvps: [],
-    suggestions: [],
   });
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -101,18 +96,13 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
       if (c.kind === 'delete') {
         if (c.table === 'dishes') return { ...s, dishes: removeById(s.dishes, c.id) };
         if (c.table === 'rsvps') return { ...s, rsvps: removeById(s.rsvps, c.id) };
-        if (c.table === 'dish_suggestions')
-          return {
-            ...s,
-            suggestions: removeById(s.suggestions, c.id),
-            // mirror "on delete set null" locally
-            dishes: s.dishes.map((d) => (d.suggestion_id === c.id ? { ...d, suggestion_id: null } : d)),
-          };
         return s;
       }
-      if (c.table === 'dishes') return { ...s, dishes: upsertById(s.dishes, c.row) };
-      if (c.table === 'rsvps') return { ...s, rsvps: upsertById(s.rsvps, c.row) };
-      if (c.table === 'dish_suggestions') return { ...s, suggestions: upsertById(s.suggestions, c.row) };
+      // A soft delete arrives as an update with deleted_at set; a restore clears it.
+      if (c.table === 'dishes')
+        return { ...s, dishes: c.row.deleted_at ? removeById(s.dishes, c.row.id) : upsertById(s.dishes, c.row) };
+      if (c.table === 'rsvps')
+        return { ...s, rsvps: c.row.deleted_at ? removeById(s.rsvps, c.row.id) : upsertById(s.rsvps, c.row) };
       return { ...s, event: { ...s.event, ...c.row } };
     });
   }, []);
@@ -122,21 +112,8 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
     let unsubscribe = () => {};
     (async () => {
       try {
-        let userId = await backend.init();
+        const userId = await backend.init();
         if (cancelled) return;
-        if (initialRecoveryCode) {
-          try {
-            const res = await backend.redeemRecoveryCode(initialRecoveryCode);
-            const { name } = res;
-            userId = res.userId;
-            store.set(KEYS.recoveryCode, initialRecoveryCode);
-            store.set(KEYS.recoveryDismissed, '1');
-            if (name) store.set(KEYS.name, name);
-            toast.success(name ? `Welcome back, ${name}! Your entries are editable here now.` : 'Edit link applied.');
-          } catch (e) {
-            toast.error(friendlyError(e));
-          }
-        }
         const [snap, isHost] = await Promise.all([backend.fetchAll(), backend.fetchIsHost()]);
         if (cancelled) return;
         setState((s) => ({ ...s, ...snap, userId, isHost, phase: 'ready' }));
@@ -159,7 +136,7 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [backend, applyChange, refresh, toast]);
+  }, [backend, applyChange, refresh]);
 
   /** Apply locally first, write in the background, roll back with a friendly message on failure. */
   const optimistic = useCallback(
@@ -193,9 +170,9 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
               id: uuid(),
               user_id: state.userId,
               ...input,
-              suggestion_id: input.suggestion_id ?? null,
               created_at: now(),
               updated_at: now(),
+              deleted_at: null,
             };
         return optimistic(
           (s) => ({ ...s, dishes: upsertById(s.dishes, row) }),
@@ -204,18 +181,18 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
         );
       },
 
-      deleteDish(dish) {
+      removeDish(dish) {
         return optimistic(
           (s) => ({ ...s, dishes: removeById(s.dishes, dish.id) }),
           (s) => ({ ...s, dishes: upsertById(s.dishes, dish) }),
-          () => backend.deleteDish(dish.id),
+          () => backend.removeDish(dish.id, now()),
         );
       },
 
       saveRsvp(input, existing) {
         const row: Rsvp = existing
           ? { ...existing, ...input, updated_at: now() }
-          : { id: uuid(), user_id: state.userId, ...input, created_at: now(), updated_at: now() };
+          : { id: uuid(), user_id: state.userId, ...input, created_at: now(), updated_at: now(), deleted_at: null };
         if (!existing || isMine(existing)) store.set(KEYS.name, input.name);
         return optimistic(
           (s) => ({ ...s, rsvps: upsertById(s.rsvps, row) }),
@@ -224,28 +201,24 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
         );
       },
 
-      saveSuggestion(input) {
-        const row: DishSuggestion = { id: uuid(), user_id: state.userId, ...input, created_at: now() };
-        return optimistic(
-          (s) => ({ ...s, suggestions: upsertById(s.suggestions, row) }),
-          (s) => ({ ...s, suggestions: removeById(s.suggestions, row.id) }),
-          () => backend.saveSuggestion(row),
-        );
-      },
-
-      deleteSuggestion(sug) {
-        return optimistic(
-          (s) => ({ ...s, suggestions: removeById(s.suggestions, sug.id) }),
-          (s) => ({ ...s, suggestions: upsertById(s.suggestions, sug) }),
-          () => backend.deleteSuggestion(sug.id),
-        );
-      },
-
-      deleteRsvp(rsvp) {
+      removeRsvp(rsvp) {
         return optimistic(
           (s) => ({ ...s, rsvps: removeById(s.rsvps, rsvp.id) }),
           (s) => ({ ...s, rsvps: upsertById(s.rsvps, rsvp) }),
-          () => backend.deleteRsvp(rsvp.id),
+          () => backend.removeRsvp(rsvp.id, now()),
+        );
+      },
+
+      leave() {
+        const mine = { dishes: state.dishes.filter(isMine), rsvps: state.rsvps.filter(isMine) };
+        return optimistic(
+          (s) => ({ ...s, dishes: s.dishes.filter((d) => !isMine(d)), rsvps: s.rsvps.filter((r) => !isMine(r)) }),
+          (s) => ({
+            ...s,
+            dishes: mine.dishes.reduce((list, d) => upsertById(list, d), s.dishes),
+            rsvps: mine.rsvps.reduce((list, r) => upsertById(list, r), s.rsvps),
+          }),
+          () => backend.leave(now()),
         );
       },
 
@@ -269,7 +242,23 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, isHost: false }));
       },
 
-      createRecoveryCode: () => backend.createRecoveryCode(),
+      fetchRemoved: (days) => backend.fetchRemoved(new Date(Date.now() - days * 86_400_000).toISOString()),
+
+      async restoreDish(dish) {
+        await backend.restoreDish(dish.id);
+        await refresh();
+      },
+
+      async restoreRsvp(rsvp) {
+        await backend.restoreRsvp(rsvp);
+        await refresh();
+      },
+
+      async mergeGuests(fromGuest, intoGuest) {
+        await backend.mergeGuests(fromGuest, intoGuest);
+        await refresh();
+      },
+
       accessToken: () => backend.accessToken(),
 
       async joinAs(name) {

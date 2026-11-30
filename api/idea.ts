@@ -1,11 +1,12 @@
 /**
  * POST /api/idea — "Generate me an idea": three dishes for a chosen course
  * that don't duplicate anything already on the menu. 503 { mock: true }
- * when no ANTHROPIC_API_KEY is set (the browser then uses its own list).
+ * when no ANTHROPIC_API_KEY is set or the daily AI cap is used up (the
+ * browser then uses its own list).
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { IDEA_JSON_SCHEMA, normaliseIdeaRequest, type Idea, type IdeaResponse } from '../src/lib/ideaTypes.js';
-import { MODEL, callerId, fallbackParams, json, rateLimited } from './_lib/guard.js';
+import { MAX_TOKENS, MODEL, fallbackParams, guardAiCall, json } from './_lib/guard.js';
 
 const COURSE_LABEL = {
   mains: 'a main course',
@@ -27,7 +28,7 @@ function userPrompt(course: keyof typeof COURSE_LABEL, existing: { dish: string;
   return [
     `The guest wants to bring ${COURSE_LABEL[course]}.`,
     '',
-    'Already on the menu or requested:',
+    'Already on the menu:',
     menu,
     '',
     `Already suggested to this guest: ${avoid.length ? avoid.join('; ') : 'none'}`,
@@ -35,14 +36,9 @@ function userPrompt(course: keyof typeof COURSE_LABEL, existing: { dish: string;
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json({ mock: true, error: 'AI is not configured on this site.' }, 503);
-  }
-  const caller = await callerId(request);
-  if (!caller) return json({ error: 'Please reload the page and try again.' }, 401);
-  if (rateLimited(`idea:${caller}`, 20)) {
-    return json({ error: 'Lots of ideas already! Give it a few minutes.' }, 429);
-  }
+  // Session check, per-guest limit and the daily cap (shared with /api/recipe).
+  const blocked = await guardAiCall(request, 'idea');
+  if (blocked) return blocked;
   const input = normaliseIdeaRequest(await request.json().catch(() => null));
   if (!input) return json({ error: 'Pick a course first.' }, 400);
 
@@ -50,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const response = await client.beta.messages.create({
       model: MODEL,
-      max_tokens: 1500,
+      max_tokens: MAX_TOKENS.idea,
       ...fallbackParams(),
       system: SYSTEM_PROMPT,
       output_config: {

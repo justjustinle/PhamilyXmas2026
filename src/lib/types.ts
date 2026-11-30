@@ -8,8 +8,6 @@ export type TagId =
   | 'contains_nuts'
   | 'contains_alcohol';
 
-export type RsvpStatus = 'coming' | 'maybe' | 'no';
-
 export interface Dish {
   id: string;
   user_id: string;
@@ -18,32 +16,20 @@ export interface Dish {
   category: CategoryId;
   tags: TagId[];
   notes: string;
-  /** Set when the dish was claimed from a suggestion. */
-  suggestion_id: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export interface DishSuggestion {
-  id: string;
-  user_id: string;
-  suggested_by: string;
-  dish_name: string;
-  category: CategoryId;
-  tags: TagId[];
-  note: string;
-  created_at: string;
+  /** Set when the dish was removed (soft delete). Hosts can restore it. */
+  deleted_at: string | null;
 }
 
 export interface Rsvp {
   id: string;
   user_id: string;
   name: string;
-  status: RsvpStatus;
-  extra_people: number;
-  dietary: string;
   created_at: string;
   updated_at: string;
+  /** Set when the guest left or was removed (soft delete). Hosts can restore it. */
+  deleted_at: string | null;
 }
 
 export interface EventDetails {
@@ -57,11 +43,8 @@ export interface EventDetails {
   updated_at: string;
 }
 
-export type DishInput = Pick<Dish, 'guest_name' | 'dish_name' | 'category' | 'tags' | 'notes'> & {
-  suggestion_id?: string | null;
-};
-export type SuggestionInput = Pick<DishSuggestion, 'suggested_by' | 'dish_name' | 'category' | 'tags' | 'note'>;
-export type RsvpInput = Pick<Rsvp, 'name' | 'status' | 'extra_people' | 'dietary'>;
+export type DishInput = Pick<Dish, 'guest_name' | 'dish_name' | 'category' | 'tags' | 'notes'>;
+export type RsvpInput = Pick<Rsvp, 'name'>;
 export type EventPatch = Partial<
   Pick<EventDetails, 'title' | 'event_time' | 'venue' | 'host_note' | 'category_targets'>
 >;
@@ -70,15 +53,19 @@ export interface Snapshot {
   event: EventDetails;
   dishes: Dish[];
   rsvps: Rsvp[];
-  suggestions: DishSuggestion[];
+}
+
+/** Entries removed in the last few days, for the host's "Recently removed" list. */
+export interface Removed {
+  dishes: Dish[];
+  rsvps: Rsvp[];
 }
 
 export type RowChange =
   | { table: 'dishes'; kind: 'upsert'; row: Dish }
   | { table: 'rsvps'; kind: 'upsert'; row: Rsvp }
   | { table: 'event_details'; kind: 'upsert'; row: EventDetails }
-  | { table: 'dish_suggestions'; kind: 'upsert'; row: DishSuggestion }
-  | { table: 'dishes' | 'rsvps' | 'event_details' | 'dish_suggestions'; kind: 'delete'; id: string };
+  | { table: 'dishes' | 'rsvps' | 'event_details'; kind: 'delete'; id: string };
 
 export type Connection = 'connecting' | 'live' | 'offline';
 
@@ -95,17 +82,28 @@ export interface Backend {
     onConnection: (c: Connection) => void,
   ): () => void;
   saveDish(dish: Dish, isNew: boolean): Promise<void>;
-  deleteDish(id: string): Promise<void>;
+  /** Soft delete: sets deleted_at. */
+  removeDish(id: string, at: string): Promise<void>;
   saveRsvp(rsvp: Rsvp, isNew: boolean): Promise<void>;
-  deleteRsvp(id: string): Promise<void>;
-  saveSuggestion(s: DishSuggestion): Promise<void>;
-  deleteSuggestion(id: string): Promise<void>;
+  /** Soft delete one guest-list entry (host removal). */
+  removeRsvp(id: string, at: string): Promise<void>;
+  /** Soft delete this guest's dishes and guest-list entry, all with the same deleted_at. */
+  leave(at: string): Promise<void>;
   updateEvent(patch: EventPatch): Promise<void>;
   verifyHostPin(pin: string): Promise<boolean>;
   leaveHost(): Promise<void>;
-  createRecoveryCode(): Promise<string>;
-  redeemRecoveryCode(code: string): Promise<{ name: string | null; userId: string }>;
-  /** Become the guest already on the list with this name (if any). Resolves with the guest id this device now acts as. */
+  /** Host: entries removed since `since` (ISO time). */
+  fetchRemoved(since: string): Promise<Removed>;
+  /** Host: bring back a dish. */
+  restoreDish(id: string): Promise<void>;
+  /** Host: bring back a guest, plus the dishes removed with them (same deleted_at). */
+  restoreRsvp(rsvp: Rsvp): Promise<void>;
+  /** Host: `fromGuest` and `intoGuest` are the same person. Moves dishes and devices, removes `fromGuest`. */
+  mergeGuests(fromGuest: string, intoGuest: string): Promise<void>;
+  /**
+   * Called only after the person confirms "Yes, that's me": this device becomes the
+   * active guest with this name. Resolves with the guest id this device now acts as.
+   */
   joinAs(name: string): Promise<string>;
   /** Start a fresh identity on this device ("Not you?"). Resolves with the new guest id. */
   resetIdentity(): Promise<string>;

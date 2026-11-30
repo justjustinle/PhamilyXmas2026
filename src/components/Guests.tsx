@@ -4,36 +4,19 @@ import { CATEGORY_BY_ID } from '../lib/constants';
 import { SAMPLE_PREFIX } from '../lib/demoBackend';
 import type { Dish, Rsvp } from '../lib/types';
 import { usePotluck } from '../state/potluck';
-import { Button, Section, Sheet } from './ui';
+import { friendlyError } from '../lib/util';
+import { useToast } from '../state/toasts';
+import { Button, Section, Sheet, inputClass } from './ui';
 
 /** Everyone who signed up, with how many dishes each has claimed. Tap a name to see their dishes. */
-export function GuestList({
-  onEdit,
-  onEditDish,
-  onJoin,
-}: {
-  onEdit: (r: Rsvp) => void;
-  onEditDish: (d: Dish) => void;
-  onJoin: () => void;
-}) {
-  const { rsvps, dishes, userId, mode, myRsvp, phase } = usePotluck();
+export function GuestList({ onEdit, onEditDish }: { onEdit: (r: Rsvp) => void; onEditDish: (d: Dish) => void }) {
+  const { rsvps, dishes, userId, mode } = usePotluck();
   const [viewing, setViewing] = useState<Rsvp | null>(null);
-  const guests = rsvps.filter((r) => r.status !== 'no');
+  const guests = rsvps;
   const dishCount = (uid: string) => dishes.filter((d) => d.user_id === uid).length;
 
   return (
-    <Section
-      id="guests"
-      title="Guest list"
-      aside={
-        phase === 'ready' &&
-        !myRsvp && (
-          <Button variant="link" onClick={onJoin}>
-            Count me in
-          </Button>
-        )
-      }
-    >
+    <Section id="guests" title="Guest list">
       {guests.length === 0 ? (
         <p className="font-display text-center text-[1.25rem] text-ink-soft italic">
           Nobody yet. The table is waiting.
@@ -100,13 +83,21 @@ function GuestDishes({
   onEdit: (r: Rsvp) => void;
   onEditDish: (d: Dish) => void;
 }) {
-  const { dishes, userId, canEdit } = usePotluck();
+  const { dishes, userId, canEdit, isHost, rsvps, mergeGuests } = usePotluck();
+  const toast = useToast();
+  const [mergeInto, setMergeInto] = useState('');
+  const [merging, setMerging] = useState(false);
   // Keep the last guest while the sheet animates closed.
   const [last, setLast] = useState<Rsvp | null>(guest);
-  if (guest && guest !== last) setLast(guest);
+  if (guest && guest !== last) {
+    setLast(guest);
+    setMergeInto('');
+  }
   const g = guest ?? last;
   const theirs = g ? dishes.filter((d) => d.user_id === g.user_id) : [];
   const mine = g?.user_id === userId;
+  const others = g ? rsvps.filter((r) => r.user_id !== g.user_id) : [];
+  const target = others.find((r) => r.user_id === mergeInto);
 
   // Portal so the sheet sits above the sticky dock, outside the section's stacking context.
   return createPortal(
@@ -140,6 +131,55 @@ function GuestDishes({
         <Button variant="secondary" className="mt-8 w-full" onClick={() => onEdit(g)}>
           {mine ? 'Edit my details' : 'Edit details'}
         </Button>
+      )}
+      {g && isHost && others.length > 0 && (
+        // Host only: two entries that are really the same person.
+        <div className="mt-10 border-t border-rule pt-6">
+          <label htmlFor="merge-into" className="smallcaps text-ink-soft">
+            Same person as
+          </label>
+          <select
+            id="merge-into"
+            className={`${inputClass} mt-1`}
+            value={mergeInto}
+            onChange={(e) => setMergeInto(e.target.value)}
+          >
+            <option value="">Choose a guest…</option>
+            {others.map((r) => (
+              <option key={r.id} value={r.user_id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          {target && (
+            <>
+              <p className="mt-4 text-[0.9375rem] leading-relaxed text-ink-soft">
+                {g.name}'s {theirs.length === 1 ? 'dish moves' : `${theirs.length} dishes move`} to {target.name}, and {g.name}{' '}
+                comes off the guest list. You can restore the entry from Recently removed.
+              </p>
+              <Button
+                variant="secondary"
+                className="mt-4 w-full"
+                disabled={merging}
+                onClick={async () => {
+                  setMerging(true);
+                  try {
+                    await mergeGuests(g.user_id, target.user_id);
+                    toast.success(`Merged into ${target.name}.`);
+                    setMergeInto('');
+                    onClose();
+                  } catch (e) {
+                    toast.error(friendlyError(e));
+                  } finally {
+                    setMerging(false);
+                  }
+                }}
+              >
+                Merge into {target.name}
+              </Button>
+            </>
+          )}
+        </div>
       )}
     </Sheet>,
     document.body,

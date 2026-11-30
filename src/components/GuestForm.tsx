@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { LIMITS } from '../lib/constants';
 import type { Rsvp } from '../lib/types';
-import { KEYS, store } from '../lib/util';
+import { KEYS, guestNamed, store } from '../lib/util';
 import { usePotluck } from '../state/potluck';
 import { Button, Field, Sheet, inputClass } from './ui';
 
-/** Change a guest's name, or take them off the list. Hosts can do this for anyone. */
+/** "Edit my details": change a guest's name, or take them off the list. Hosts can do this for anyone. */
 export function GuestForm({
   open,
   editing,
@@ -17,7 +17,7 @@ export function GuestForm({
   onClose: () => void;
   onRemove: (r: Rsvp) => void;
 }) {
-  const { saveRsvp, userId } = usePotluck();
+  const { saveRsvp, userId, rsvps } = usePotluck();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const mine = !editing || editing.user_id === userId;
@@ -33,9 +33,12 @@ export function GuestForm({
     const n = name.trim().replace(/\s+/g, ' ');
     if (!n) return setError('Please add a name.');
     if (n.length > LIMITS.name) return setError(`Keep it under ${LIMITS.name} characters.`);
+    const clash = guestNamed(rsvps, n);
+    if (clash && clash.id !== editing?.id) {
+      return setError('Someone with that name is already on the list. Add something to tell you apart.');
+    }
     onClose();
-    if (mine) store.remove(KEYS.notComing);
-    await saveRsvp({ name: n, status: 'coming', extra_people: 0, dietary: editing?.dietary ?? '' }, editing);
+    await saveRsvp({ name: n }, editing);
   }
 
   return (
@@ -64,7 +67,7 @@ export function GuestForm({
                 onRemove(editing);
               }}
             >
-              {mine ? "I can't make it after all" : 'Remove from the guest list'}
+              {mine ? 'Leave the dinner' : 'Remove from the guest list'}
             </Button>
           </div>
         )}

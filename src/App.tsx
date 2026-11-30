@@ -4,18 +4,18 @@ import { CategoryBalance } from './components/CategoryBalance';
 import { DishForm, type DishFormTarget } from './components/DishForm';
 import { GuestList } from './components/Guests';
 import { Header } from './components/Header';
-import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components/Host';
+import { EventEditor, HostBar, HostPinDialog, RecentlyRemoved, TargetsEditor } from './components/Host';
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
 import { GuestForm } from './components/GuestForm';
 import { IdeaGenerator } from './components/Ideas';
-import { Welcome } from './components/Welcome';
+import { Welcome, type WelcomeChoice } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
 import { Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
 import { Sprig } from './components/Ornaments';
 import { LIMITS } from './lib/constants';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
-import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
-import { initialRecoveryCode, usePotluck } from './state/potluck';
+import { KEYS, friendlyError, inviteMessage, store, whatsappLink } from './lib/util';
+import { usePotluck } from './state/potluck';
 import { celebrate } from './lib/motion';
 import { useToast } from './state/toasts';
 
@@ -31,6 +31,7 @@ export default function App() {
   const [pinOpen, setPinOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
+  const [removedOpen, setRemovedOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [recipeDish, setRecipeDish] = useState('');
@@ -39,9 +40,9 @@ export default function App() {
   const [recipeCategory, setRecipeCategory] = useState<CategoryId | null>(null);
   const [showDock, setShowDock] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
-  // First visit on this phone (no saved name, not arriving via an edit link): show the welcome screen.
+  // First visit on this phone (no saved name): show the welcome screen.
   const [guestName, setGuestName] = useState(() => store.get(KEYS.name) ?? '');
-  const [welcomed, setWelcomed] = useState(() => !!guestName || !!initialRecoveryCode);
+  const [welcomed, setWelcomed] = useState(() => !!guestName);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => (store.get(KEYS.theme) === 'dark' ? 'dark' : 'light'));
 
   // Light by default; the dark palette only applies after the welcome screen, when chosen.
@@ -67,78 +68,81 @@ export default function App() {
   }, [p.phase, welcomed]);
 
   const myDishes = p.dishes.filter((d) => d.user_id === p.userId);
+  /** True while this phone is joining or leaving, when its guest-list entry is briefly missing. */
+  const joining = useRef(false);
 
   /** A different person on this phone (or someone who left): start a fresh identity, then ask their name. */
   const startFresh = () => {
     store.remove(KEYS.name);
-    store.remove(KEYS.recoveryCode);
-    store.remove(KEYS.notComing);
     setGuestName('');
     setWelcomed(false);
     void p.resetIdentity().catch(() => {});
   };
 
-  /** Leave: take this guest's dishes and RSVP off the board, then forget them on this device. */
+  /** Leave: take this guest and their dishes off the board (a host can restore them), then forget them here. */
   const leave = async () => {
-    store.set(KEYS.notComing, '1');
-    for (const d of myDishes) if (!(await p.deleteDish(d))) return void toast.error("Couldn't remove everything. Try again.");
-    if (p.myRsvp && !(await p.deleteRsvp(p.myRsvp))) return void toast.error("Couldn't remove everything. Try again.");
-    startFresh();
-    toast.info("You've left the dinner.");
+    // Hold off the "not on the guest list any more" check until the removal is saved.
+    joining.current = true;
+    try {
+      if (!(await p.leave())) return;
+      startFresh();
+      toast.info("You've left the dinner.");
+    } finally {
+      joining.current = false;
+    }
   };
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
 
-  // Signing up means coming. Once data has loaded:
-  //  - if someone with this name is already on the list (another phone, or an old duplicate),
-  //    this phone becomes that guest;
-  //  - otherwise add this guest to the list.
-  const joining = useRef(false);
-  const { phase, userId, myRsvp, saveRsvp, rsvps, joinAs } = p;
-  useEffect(() => {
-    if (!welcomed || phase !== 'ready' || !userId || joining.current) return;
-    const name = store.get(KEYS.name);
-    if (!name || store.get(KEYS.notComing)) return;
-    const norm = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase();
-    const canonical = [...rsvps]
-      .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1))
-      .find((r) => norm(r.name) === norm(name));
-    if (canonical && canonical.user_id !== userId) {
-      joining.current = true;
-      void joinAs(name)
-        .catch(() => {})
-        .finally(() => {
-          joining.current = false;
-        });
-      return;
+  // The guest-list entry for this phone, set up from the welcome screen.
+  const { phase, myRsvp, saveRsvp, joinAs } = p;
+  const join = async (choice: WelcomeChoice) => {
+    joining.current = true;
+    try {
+      if (choice.kind === 'existing') {
+        // "Yes, that's me": this phone becomes that guest.
+        await joinAs(choice.name);
+      } else if (!(await saveRsvp({ name: choice.name }))) {
+        startFresh();
+        return;
+      }
+      store.set(KEYS.name, choice.name);
+      setGuestName(choice.name);
+      celebrate();
+      toast.success(choice.kind === 'existing' ? `Welcome back, ${choice.name}.` : `Lovely to have you, ${choice.name}.`);
+    } catch (e) {
+      toast.error(friendlyError(e));
+      startFresh();
+    } finally {
+      joining.current = false;
     }
+  };
+
+  useEffect(() => {
+    if (!welcomed || phase !== 'ready' || joining.current) return;
     if (myRsvp) {
-      if (myRsvp.name !== name) {
+      // Keep the remembered name in step with the guest list (renames, host edits).
+      if (myRsvp.name !== store.get(KEYS.name)) {
         store.set(KEYS.name, myRsvp.name);
         setGuestName(myRsvp.name);
       }
       return;
     }
-    joining.current = true;
-    void saveRsvp({ name, status: 'coming', extra_people: 0, dietary: '' }).then((ok) => {
-      // On failure leave `joining` set: no retry loop this page load (the error toast already showed).
-      if (ok) joining.current = false;
-    });
-  }, [welcomed, phase, userId, myRsvp, rsvps, saveRsvp, joinAs, guestName]);
+    // No entry for this phone any more (left on another device, or removed by the host): sign up again.
+    toast.info("You're not on the guest list any more. Add your name to join again.");
+    startFresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [welcomed, phase, myRsvp]);
 
   if (!welcomed) {
     return (
       <>
         <Welcome
-          onDone={(name) => {
-            store.set(KEYS.name, name);
-            store.remove(KEYS.notComing);
-            joining.current = false;
-            setGuestName(name);
+          onDone={(choice) => {
+            joining.current = true;
             setWelcomed(true);
             window.scrollTo(0, 0);
-            celebrate();
-            toast.success(`Lovely to have you, ${name}.`);
+            void join(choice);
           }}
         />
       </>
@@ -194,7 +198,9 @@ export default function App() {
       />
 
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-32">
-        {p.isHost && <HostBar onEditEvent={() => setEventOpen(true)} onTargets={() => setTargetsOpen(true)} />}
+        {p.isHost && (
+          <HostBar onEditEvent={() => setEventOpen(true)} onTargets={() => setTargetsOpen(true)} onRemoved={() => setRemovedOpen(true)} />
+        )}
         {p.phase === 'loading' ? (
           <p className="font-display py-24 text-center text-[1.4rem] text-ink-faint italic" aria-busy="true">
             Setting the table…
@@ -211,12 +217,6 @@ export default function App() {
             </Vignette>
             <GuestList
               onEditDish={(dish) => setDishTarget({ kind: 'edit', dish })}
-              onJoin={() => {
-                store.remove(KEYS.notComing);
-                joining.current = false;
-                setGuestName(store.get(KEYS.name) ?? '');
-                void saveRsvp({ name: store.get(KEYS.name) || 'Guest', status: 'coming', extra_people: 0, dietary: '' });
-              }}
               onEdit={(r) => {
                 setGuestEditing(r);
                 setGuestOpen(true);
@@ -318,7 +318,7 @@ export default function App() {
         open={guestOpen}
         editing={guestEditing}
         onClose={() => setGuestOpen(false)}
-        onRemove={(rsvp) => setConfirm({ kind: 'rsvp', rsvp })}
+        onRemove={(rsvp) => setConfirm(rsvp.user_id === p.userId ? { kind: 'leave' } : { kind: 'rsvp', rsvp })}
       />
       <IdeaGenerator
         open={generatorOpen}
@@ -334,31 +334,21 @@ export default function App() {
       <HostPinDialog open={pinOpen} onClose={() => setPinOpen(false)} />
       <EventEditor open={eventOpen} onClose={() => setEventOpen(false)} />
       <TargetsEditor open={targetsOpen} onClose={() => setTargetsOpen(false)} />
+      <RecentlyRemoved open={removedOpen} onClose={() => setRemovedOpen(false)} />
 
       <Sheet
         open={!!confirm}
         onClose={() => setConfirm(null)}
         kicker={confirm?.kind === 'dish' ? 'The menu' : 'The guest list'}
-        title={
-          confirm?.kind === 'leave'
-            ? 'Leave the dinner?'
-            : confirm?.kind === 'rsvp'
-              ? confirm.rsvp.user_id === p.userId
-                ? "Can't make it?"
-                : 'Remove this guest?'
-              : 'Remove this dish?'
-        }
+        title={confirm?.kind === 'leave' ? 'Leave the dinner?' : confirm?.kind === 'rsvp' ? 'Remove this guest?' : 'Remove this dish?'}
       >
         <p className="font-display mb-9 text-[1.25rem] leading-snug text-ink-soft italic">
-          {confirm?.kind === 'dish' && <>{confirm.dish.dish_name} will come off everyone's menu.</>}
-          {confirm?.kind === 'rsvp' &&
-            (confirm.rsvp.user_id === p.userId
-              ? "You'll be taken off the guest list. Your dishes stay on the menu."
-              : `${confirm.rsvp.name} will come off the guest list.`)}
+          {confirm?.kind === 'dish' && <>{confirm.dish.dish_name} will come off everyone's menu. The host can bring it back.</>}
+          {confirm?.kind === 'rsvp' && `${confirm.rsvp.name} will come off the guest list. Their dishes stay on the menu. You can restore them from Recently removed.`}
           {confirm?.kind === 'leave' &&
             (myDishes.length > 0
-              ? `You'll come off the guest list, and your ${myDishes.length === 1 ? 'dish' : `${myDishes.length} dishes`} will be removed from the menu.`
-              : "You'll come off the guest list.")}
+              ? `You'll come off the guest list, and your ${myDishes.length === 1 ? 'dish' : `${myDishes.length} dishes`} will be removed from the menu. If you change your mind, the host can restore ${myDishes.length === 1 ? 'it' : 'them'}.`
+              : "You'll come off the guest list. If you change your mind, the host can restore you.")}
         </p>
         <Button
           className="w-full"
@@ -367,10 +357,7 @@ export default function App() {
             setConfirm(null);
             if (!c) return;
             if (c.kind === 'leave') return void leave();
-            const self = c.kind === 'rsvp' && c.rsvp.user_id === p.userId;
-            if (self) store.set(KEYS.notComing, '1');
-            const ok = c.kind === 'dish' ? await p.deleteDish(c.dish) : await p.deleteRsvp(c.rsvp);
-            if (!ok && self) store.remove(KEYS.notComing);
+            const ok = c.kind === 'dish' ? await p.removeDish(c.dish) : await p.removeRsvp(c.rsvp);
             if (ok) toast.info('Removed.');
           }}
         >

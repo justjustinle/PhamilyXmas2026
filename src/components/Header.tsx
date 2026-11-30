@@ -2,7 +2,7 @@ import { Moon, Sun } from 'lucide-react';
 import { forwardRef } from 'react';
 import { daysUntil, dishesStillNeeded } from '../lib/util';
 import { usePotluck } from '../state/potluck';
-import { Tree, Vignette } from './Illustrations';
+import { Feast, Vignette } from './Illustrations';
 import { Button } from './ui';
 
 /** The invitation masthead: date, title, where & when, the host's note, and the two actions. */
@@ -66,16 +66,16 @@ export const Header = forwardRef<
       <h1 className="font-display mt-5 text-[3.4rem] leading-[0.92] font-medium tracking-[-0.015em] text-balance text-ink sm:text-[5rem]">
         {yearMatch ? (
           <>
-            {yearMatch[1]}
+            <TitleLines text={yearMatch[1]} />
             <span className="mt-2 block text-[0.55em] font-normal text-wine italic">{yearMatch[2]}</span>
           </>
         ) : (
-          event.title
+          <TitleLines text={event.title} />
         )}
       </h1>
 
       <Vignette className="mx-auto mt-8 max-w-sm">
-        <Tree className="h-32 w-auto" />
+        <Feast className="h-28 w-auto max-w-[15rem]" />
       </Vignette>
 
       <div className="mx-auto mt-11 flex max-w-sm items-stretch justify-center">
@@ -105,3 +105,15 @@ export const Header = forwardRef<
     </header>
   );
 });
+
+/** "Phamily Xmas Dinner": everything but the last word on the first line, the last word on the second. */
+function TitleLines({ text }: { text: string }) {
+  const words = text.trim().split(/\s+/);
+  if (words.length < 2) return <>{text}</>;
+  return (
+    <>
+      <span className="block">{words.slice(0, -1).join(' ')}</span>
+      <span className="block">{words[words.length - 1]}</span>
+    </>
+  );
+}

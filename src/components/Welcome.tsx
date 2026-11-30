@@ -4,7 +4,8 @@ import { prefersReducedMotion } from '../lib/motion';
 import { formatEventDate } from '../lib/util';
 import { usePotluck } from '../state/potluck';
 import { GiftBox } from './Gift';
-import { CandleGarland, GoldFlecks } from './Ornaments';
+import { Feast } from './Illustrations';
+import { GoldFlecks } from './Ornaments';
 import { Button, inputClass } from './ui';
 
 type Stage = 'wrapped' | 'opening' | 'open';
@@ -90,7 +91,7 @@ export function Welcome({ onDone }: { onDone: (name: string) => void }) {
         >
           <p className="smallcaps text-brass">Christmas Day · {formatEventDate(event.event_date).replace(/ \d{4}$/, '')}</p>
 
-          <CandleGarland className="mx-auto mt-8 w-56" />
+          <Feast className="mx-auto mt-7 w-full max-w-[19rem]" />
 
           <h1 className="font-display mt-6 text-[4.25rem] leading-[0.9] font-medium tracking-[-0.01em]">Welcome</h1>
           <p className="font-display mt-3 text-[1.55rem] leading-snug text-balance text-ink-soft italic">

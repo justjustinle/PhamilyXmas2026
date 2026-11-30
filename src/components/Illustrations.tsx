@@ -230,3 +230,118 @@ export function Vignette({ children, className = '' }: { children: React.ReactNo
     </div>
   );
 }
+
+/**
+ * The full Christmas spread: roast turkey on its platter with a gravy boat,
+ * roast potatoes, sprouts, cranberry sauce and rosemary sprigs on the table.
+ */
+export function Feast({ className = '' }: Art) {
+  const potato = (x: number, y: number, r = 6) => (
+    <ellipse
+      cx={x}
+      cy={y}
+      rx={r}
+      ry={r * 0.78}
+      fill={brass}
+      fillOpacity="0.38"
+      stroke={ink}
+      strokeWidth="0.9"
+    />
+  );
+  return (
+    <svg viewBox="0 46 260 84" className={className} aria-hidden>
+      {/* table line */}
+      <path d="M6 124 H254" stroke={ink} strokeWidth="0.8" strokeLinecap="round" opacity="0.5" />
+
+      {/* back left: dish of brussels sprouts */}
+      <g transform="translate(-4 -8)">
+        <path d="M18 86 h46 c-1.5 10 -10 15 -23 15 c-13 0 -21.5 -5 -23 -15 z" fill={paper} {...{ stroke: ink, strokeWidth: 1, strokeLinejoin: 'round' }} />
+        {[
+          [26, 83],
+          [34, 80],
+          [42, 82],
+          [50, 79.5],
+          [57, 83],
+          [30, 78],
+          [46, 77],
+        ].map(([x, y], i) => (
+          <g key={i}>
+            <circle cx={x} cy={y} r="4.2" fill={pine} fillOpacity="0.55" stroke={pine} strokeWidth="0.8" />
+            <path d={`M${x - 2.2} ${y} q2.2 -2.6 4.4 0`} stroke={paper} strokeOpacity="0.7" strokeWidth="0.6" fill="none" />
+          </g>
+        ))}
+        <path d="M18 86 h46" stroke={ink} strokeWidth="1" strokeLinecap="round" />
+      </g>
+
+      {/* back right: cranberry sauce ramekin with a spoon */}
+      <g>
+        <path d="M202 82 h38 c0 9 -6 14 -19 14 c-13 0 -19 -5 -19 -14 z" fill={paper} stroke={ink} strokeWidth="1" strokeLinejoin="round" />
+        <ellipse cx="221" cy="82" rx="19" ry="4" fill={wine} stroke={ink} strokeWidth="1" />
+        <g fill={wine} stroke={ink} strokeWidth="0.5">
+          <circle cx="214" cy="79.5" r="1.6" />
+          <circle cx="226" cy="79" r="1.5" />
+        </g>
+        <path d="M232 80 L246 62" stroke={ink} strokeWidth="1.1" strokeLinecap="round" />
+        <ellipse cx="247.5" cy="60" rx="2.6" ry="3.6" transform="rotate(38 247.5 60)" fill={paper} stroke={ink} strokeWidth="0.9" />
+      </g>
+
+      {/* centre: the turkey on its platter */}
+      <g transform="translate(64 30)">
+        <ellipse cx="64" cy="64" rx="60" ry="8.5" {...line} fill={paper} />
+        <ellipse cx="64" cy="64" rx="50" ry="5.2" {...line} strokeWidth="0.6" opacity="0.6" />
+        <path d="M27 59 C22 40 40 21 66 21 C88 21 104 34 102 57 Z" fill={brass} fillOpacity="0.22" stroke={ink} strokeWidth="1.1" strokeLinejoin="round" />
+        <path d="M40 34 C50 28 63 27 74 31" {...line} strokeWidth="0.8" opacity="0.7" />
+        <path d="M36 45 C47 40 60 39 70 42" {...line} strokeWidth="0.8" opacity="0.5" />
+        <path d="M80 31 C88 22 100 21 104 26 C106 30 98 37 88 41 C84 39 81 35 80 31 Z" fill={brass} fillOpacity="0.32" stroke={ink} strokeWidth="1.05" strokeLinejoin="round" />
+        <path d="M86 42 C95 35 108 35 111 41 C112 46 102 50 92 51 C89 48 87 45 86 42 Z" fill={brass} fillOpacity="0.32" stroke={ink} strokeWidth="1.05" strokeLinejoin="round" />
+        <path d="M103 25 L109 20 M110.5 42.5 L117 41" {...line} />
+        <path d="M107.5 17.5 l2 1.2 l-.4 2.2 l2.3 .1 l.3 2.1" stroke={ink} strokeWidth="0.8" fill={paper} strokeLinejoin="round" />
+        <path d="M116 38.4 l2.2 .9 l-.6 2.1 l2.2 .4 l0 2.1" stroke={ink} strokeWidth="0.8" fill={paper} strokeLinejoin="round" />
+        {/* garnish around the bird */}
+        <path d="M10 60 Q18 52 28 55" stroke={pine} strokeWidth="1" fill="none" strokeLinecap="round" />
+        <path d="M14 57l-1.5-3 M17.5 55.3l-1-3.2 M21 54.4l-.2-3.3 M24.5 54.3l.6-3.2" stroke={pine} strokeWidth="0.8" strokeLinecap="round" />
+        <g fill={wine}>
+          <circle cx="22" cy="61" r="2.1" />
+          <circle cx="26.5" cy="62.5" r="1.8" />
+          <circle cx="104" cy="60.5" r="2.1" />
+          <circle cx="108.5" cy="62" r="1.8" />
+        </g>
+      </g>
+
+      {/* front left: gravy boat on its saucer */}
+      <g>
+        <ellipse cx="44" cy="121" rx="34" ry="4" fill={paper} stroke={ink} strokeWidth="1" />
+        <path d="M18 104 C20 116 32 119 44 119 C58 119 66 113 70 102 L80 96 C72 96 68 98 64 100 Z" fill={paper} stroke={ink} strokeWidth="1.05" strokeLinejoin="round" />
+        <path d="M20 104 C34 100 52 100 66 101" fill="none" stroke={ink} strokeWidth="0.9" />
+        <path d="M21 104.3 C34 101.6 52 101.6 65 102.3 C60 104.6 30 105.6 21 104.3 Z" fill={brass} fillOpacity="0.75" />
+        <path d="M18 106 C8 104 8 94 16 96" fill="none" stroke={ink} strokeWidth="1.05" strokeLinecap="round" />
+        <path d="M76 98 C77 102 76.5 106 75.5 108" stroke={brass} strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+      </g>
+
+      {/* front right: bowl of roast potatoes */}
+      <g>
+        <path d="M176 104 h58 c-2 12 -13 18 -29 18 c-16 0 -27 -6 -29 -18 z" fill={paper} stroke={ink} strokeWidth="1.05" strokeLinejoin="round" />
+        {potato(186, 101, 6.2)}
+        {potato(198, 99, 6.8)}
+        {potato(211, 100.5, 6.4)}
+        {potato(223, 101.5, 6)}
+        {potato(192, 94.5, 5.6)}
+        {potato(205, 93, 6)}
+        {potato(217, 95, 5.4)}
+        <path d="M176 104 h58" stroke={ink} strokeWidth="1.05" strokeLinecap="round" />
+        <path d="M200 90 l-2 -4 M204 89.5 l0 -4.2 M208 90 l2 -3.8" stroke={pine} strokeWidth="0.9" strokeLinecap="round" />
+      </g>
+
+      {/* rosemary along the table */}
+      <path d="M92 118 Q110 112 128 116" stroke={pine} strokeWidth="1" fill="none" strokeLinecap="round" />
+      <path d="M97 116l-1-3 M102 114.6l-.6-3.2 M107 113.8l0-3.2 M112 113.6l.6-3.1 M117 114l1-3 M99 117l2.5-2 M104 115.6l2.8-1.6 M109 114.8l3-1.2 M114 114.6l3-.8" stroke={pine} strokeWidth="0.75" strokeLinecap="round" />
+      <path d="M138 117 Q152 113 166 117" stroke={pine} strokeWidth="1" fill="none" strokeLinecap="round" />
+      <path d="M142 115.6l-.6-3 M147 114.6l0-3.2 M152 114.3l.6-3 M157 114.6l1-2.9" stroke={pine} strokeWidth="0.75" strokeLinecap="round" />
+      <g fill={wine}>
+        <circle cx="130.5" cy="117.5" r="1.9" />
+        <circle cx="134.5" cy="118.5" r="1.7" />
+        <circle cx="132.5" cy="114.8" r="1.5" />
+      </g>
+    </svg>
+  );
+}

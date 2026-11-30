@@ -135,6 +135,7 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
 
 | Thing | How |
 | --- | --- |
+| Welcome screen | First visit on a phone shows a snowy "Welcome!" screen asking only for a name (skipped when arriving via an edit link). "Not you?" in the header switches the name. |
 | Guest identity | On first visit the app calls `supabase.auth.signInAnonymously()`. Each browser gets a persistent user id; their name is remembered in localStorage. |
 | Permissions | RLS: anyone can read; signed-in (including anonymous) users can insert rows only with their own `user_id`; update and delete only where `user_id = auth.uid()` or the caller is in `hosts`. The UI hides buttons too, but the database is what enforces it. |
 | Device recovery | After a guest's first sign-up they're offered a private "edit link" (`/#recover=<code>`), sent to themselves via WhatsApp. Only a SHA-256 hash of the code is stored. Opening it on another phone calls `redeem_recovery_code`, which moves that guest's dishes, RSVP and host flag to the new device. |

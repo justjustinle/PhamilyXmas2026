@@ -10,10 +10,12 @@ import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant'
 import { RecoveryDialog } from './components/Recovery';
 import { RsvpForm } from './components/RsvpForm';
 import { Snow } from './components/Snow';
+import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
 import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
-import { usePotluck } from './state/potluck';
+import { initialRecoveryCode, usePotluck } from './state/potluck';
+import { celebrate } from './lib/motion';
 import { useToast } from './state/toasts';
 
 type Confirm = { kind: 'dish'; dish: Dish } | { kind: 'rsvp'; rsvp: Rsvp } | null;
@@ -33,6 +35,9 @@ export default function App() {
   const [recipeDish, setRecipeDish] = useState('');
   const [showDock, setShowDock] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
+  // First visit on this phone (no saved name, not arriving via an edit link): show the welcome screen.
+  const [guestName, setGuestName] = useState(() => store.get(KEYS.name) ?? '');
+  const [welcomed, setWelcomed] = useState(() => !!guestName || !!initialRecoveryCode);
 
   // Show a sticky action dock once the header buttons scroll out of view.
   useEffect(() => {
@@ -41,7 +46,7 @@ export default function App() {
     const io = new IntersectionObserver(([e]) => setShowDock(!e.isIntersecting), { threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
-  }, [p.phase]);
+  }, [p.phase, welcomed]);
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
   const openRsvp = () => {
@@ -53,6 +58,23 @@ export default function App() {
   const afterSave = (isNew: boolean) => {
     if (isNew && !store.get(KEYS.recoveryDismissed)) setTimeout(() => setRecoveryOpen(true), 900);
   };
+
+  if (!welcomed) {
+    return (
+      <>
+        <Welcome
+          onDone={(name) => {
+            store.set(KEYS.name, name);
+            setGuestName(name);
+            setWelcomed(true);
+            window.scrollTo(0, 0);
+            celebrate();
+            toast.success(`Lovely to have you, ${name}! 🎄`);
+          }}
+        />
+      </>
+    );
+  }
 
   if (p.phase === 'error') {
     return (
@@ -89,7 +111,17 @@ export default function App() {
         </div>
       )}
 
-      <Header ref={ctaRef} onClaim={() => claim()} onRsvp={openRsvp} />
+      <Header
+        ref={ctaRef}
+        onClaim={() => claim()}
+        onRsvp={openRsvp}
+        guestName={guestName || store.get(KEYS.name) || ''}
+        onSwitchGuest={() => {
+          store.remove(KEYS.name);
+          setGuestName('');
+          setWelcomed(false);
+        }}
+      />
 
       <main className="relative z-10 mx-auto max-w-3xl space-y-4 px-3 pt-4 pb-28 sm:space-y-5 sm:px-6 sm:pt-6">
         {p.isHost && <HostBar onEditEvent={() => setEventOpen(true)} onTargets={() => setTargetsOpen(true)} />}

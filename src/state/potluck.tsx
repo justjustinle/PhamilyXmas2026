@@ -54,7 +54,7 @@ export interface PotluckApi extends State {
 const Ctx = createContext<PotluckApi | null>(null);
 
 /** Read (and immediately strip) a #recover=CODE link, once per page load. */
-const initialRecoveryCode = (() => {
+export const initialRecoveryCode = (() => {
   const m = window.location.hash.match(/recover=([A-Za-z0-9]+)/);
   if (!m) return null;
   history.replaceState(null, '', window.location.pathname + window.location.search);

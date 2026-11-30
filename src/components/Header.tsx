@@ -4,8 +4,11 @@ import { usePotluck } from '../state/potluck';
 import { daysUntil, formatEventDate, headcount } from '../lib/util';
 import { FairyLights } from './FairyLights';
 
-export const Header = forwardRef<HTMLDivElement, { onClaim: () => void; onRsvp: () => void }>(
-  function Header({ onClaim, onRsvp }, ctaRef) {
+export const Header = forwardRef<
+  HTMLDivElement,
+  { onClaim: () => void; onRsvp: () => void; guestName: string; onSwitchGuest: () => void }
+>(
+  function Header({ onClaim, onRsvp, guestName, onSwitchGuest }, ctaRef) {
     const { event, dishes, rsvps, myRsvp, connection, phase } = usePotluck();
     const { coming, maybe } = headcount(rsvps);
     const days = daysUntil(event.event_date);
@@ -37,6 +40,20 @@ export const Header = forwardRef<HTMLDivElement, { onClaim: () => void; onRsvp: 
             </span>
           </div>
 
+          {guestName && (
+            <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-[15px] text-snow/85">
+              <span>
+                Hi, <span className="font-bold text-snow">{guestName}</span> 👋
+              </span>
+              <button
+                type="button"
+                onClick={onSwitchGuest}
+                className="-my-3 min-h-11 text-sm text-snow/55 underline underline-offset-2 hover:text-snow"
+              >
+                Not you?
+              </button>
+            </p>
+          )}
           <h1 className="font-display text-[2rem] leading-[1.05] font-semibold text-balance sm:text-5xl">
             {event.title}
           </h1>

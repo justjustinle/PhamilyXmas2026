@@ -10,8 +10,9 @@ const path = require('path');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(root, 'public/og-image.jpg'), type: 'jpeg', quality: 86 });
+  // Open the SVG itself (an <img> on an about:blank page can't load file:// URLs).
   const icon = await browser.newPage({ viewport: { width: 180, height: 180 } });
-  await icon.setContent(`<body style="margin:0"><img src="file://${path.join(root, 'public/favicon.svg')}" width="180" height="180"></body>`);
+  await icon.goto('file://' + path.join(root, 'public/favicon.svg'));
   await icon.waitForTimeout(200);
   await icon.screenshot({ path: path.join(root, 'public/apple-touch-icon.png') });
   await browser.close();

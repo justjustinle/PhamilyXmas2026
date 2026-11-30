@@ -252,7 +252,21 @@ export default function App() {
               </button>
             )}
           </div>
-          <p className="font-display mt-10 text-[1.25rem] text-ink-faint italic">With love, the Phamily</p>
+          <div className="mt-12 flex flex-col items-center">
+            <p className="signoff text-[2.6rem] leading-none">With love, the Phamily</p>
+            {/* a quick pen flourish under the signature */}
+            <svg viewBox="0 0 160 14" className="mt-1 h-3.5 w-40 text-ink" aria-hidden>
+              <path
+                d="M6 9 C38 4 70 10 104 6 C122 4 138 3.6 150 5.6 C144 6.6 140 8.6 141 10.4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.85"
+              />
+            </svg>
+          </div>
         </footer>
       </main>
 

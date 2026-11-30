@@ -62,13 +62,11 @@ export function CourseIcon({ course, className = '' }: { course: 'mains' | 'side
   );
 }
 
-/** A section break: hairlines either side of a small illustration. */
+/** A section break: a small illustration, centred, on its own. */
 export function Vignette({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`flex items-center gap-5 ${className}`} aria-hidden>
-      <span className="h-px flex-1 bg-rule" />
+    <div className={`flex items-center justify-center ${className}`} aria-hidden>
       {children}
-      <span className="h-px flex-1 bg-rule" />
     </div>
   );
 }

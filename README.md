@@ -18,7 +18,7 @@ npm run dev
 ```
 
 Open http://localhost:5173. With no Supabase settings the app runs in **Demo
-Mode**: sample dishes, guests and suggestions (labelled "Sample"), saved in your browser
+Mode**: sample dishes and guests (labelled "Sample"), saved in your browser
 only. Open a second tab to watch changes sync live. In Demo Mode any 4–8 digit
 PIN unlocks host mode, and the recipe helper uses its three built-in sample
 recipes.
@@ -135,19 +135,97 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
 
 ---
 
+## Design decisions
+
+The page is made for one family dinner, opened from WhatsApp on phones. Every
+choice below favours "obvious on a phone, in one tap" over features.
+
+### Look and feel
+
+- **Editorial invitation, not an app.** Alabaster paper, charcoal ink, burgundy
+  and antique brass; Cormorant Garamond for headings and dish names, Plus
+  Jakarta Sans for small UI text. Colours are CSS variables in `src/index.css`,
+  light by default, with a candlelit dark palette behind the header toggle.
+- **One hand-drawn style.** All art (tree, turkey, pudding, Santa, course
+  icons, elves) is inline SVG in `src/components/Illustrations.tsx`, with thin
+  ink strokes and burgundy, brass and pine accents taken from the theme, so it
+  follows dark mode.
+- **Few lines.** Sections are separated by space and small illustrated
+  vignettes rather than boxes and rules. Lists such as the Guest list have no
+  dividers or dot leaders.
+- **Centred section titles.** Menu, Guest list and the rest all use the shared
+  `Section` component, which centres the title.
+- **The dish is the star.** On the Menu the dish name is large serif text; the
+  guest's name sits under it, small and light grey, with no "brought by".
+- **Christmas, not a barbecue.** The second course is **Sides** (no salads),
+  shown with a roasting dish of roast potatoes. The AI prompts steer sides
+  toward roast potatoes, vegetables, stuffing and trimmings.
+- **Motion with restraint.** The welcome gift unties, confetti marks a claim and
+  elves deliver presents while the AI works. Everything stops under
+  `prefers-reduced-motion`.
+
+### Phone layout
+
+- **Sticky bottom bar.** Once the header scrolls away, phones get **Claim a
+  dish** plus an **Ideas** button, both one tap from anywhere.
+- **Full-width buttons, stacked.** Actions are big buttons rather than inline
+  links that wrap awkwardly on narrow screens.
+- **Sheets, not pages.** Forms, recipes and guest details slide up from the
+  bottom. Sheets opened from inside a section are portalled to `document.body`
+  so the sticky bar never covers them.
+
+### Claiming a dish
+
+- **Short form.** Just the dish name (placeholder "E.g. Roasted potatoes") and
+  the course. Notes were removed to keep it quick.
+- **See the recipe before you commit.** **Generate a recipe** on the claim form
+  reads the dish name and opens a recipe straight away. **Claim this dish** is
+  pinned to the bottom of the recipe and claims it in one tap, keeping the
+  course chosen on the form. **Claim it** still claims directly from the form.
+- **Recipes are sized for the real party.** The headcount is everyone on the
+  Guest list plus anyone they're bringing, clamped to 4–40.
+- **Similar-dish check.** Claiming something close to a dish already on the
+  Menu asks "Are you sure?" once (keyword matching in `src/lib/similar.ts`).
+- **No "Bring something similar".** It confused people, so it was removed.
+
+### Ideas
+
+- **One idea flow.** "Need an idea?" in the header and the **Ideas** button in
+  the bottom bar both open **Generate me an idea** directly. Pick a course and
+  the AI suggests dishes nobody has claimed.
+- **Each idea leads to its recipe.** Ideas show **See the recipe** rather than
+  "I'll bring this", so guests read the recipe and claim from there.
+- **No requests board.** The "Need an idea?" section and "Request a dish" were
+  removed. Old requests stay in the database and are still avoided by the idea
+  generator, but aren't shown.
+- **Waiting is fun.** AI waits show the elves animation with a short line such
+  as "The elves are reading the menu…".
+
+### Guests
+
+- **Guest list.** Renamed from "Who's signed up". A centred grid of names, each
+  with "1 dish", "2 dishes" or "no dish yet".
+- **Tap a name to see their dishes.** Your own dishes have an **Edit** link,
+  and **Edit my details** opens your guest details (hosts can edit anyone).
+- **Leave.** A **Leave** link in the footer, after a confirmation that says how
+  many dishes will go, removes your dishes and guest-list entry, then clears
+  your name on this phone and returns to the welcome screen.
+- **No edit links in the UI.** The "My edit link" button and the pop-up after a
+  first dish were removed as confusing. Links already sent still work.
+
 ## How it works
 
 | Thing | How |
 | --- | --- |
-| Guest list | Signing up means you're coming: no RSVP statuses or +1s. "Who's signed up" lists everyone with how many dishes they've claimed. Guests can rename themselves or choose "I can't make it after all". |
-| Need an idea? | "Generate me an idea": pick Mains, Sides & Salads, Desserts or Drinks and Claude (`/api/idea`) reads the current menu and suggests three western Christmas dishes nobody has claimed or requested; each is also checked with the similar-dish matcher. "More ideas" avoids repeats. Without an AI key, a curated list is used. "Make a request" (below the list) lets guests ask for a dish; "I'll bring this" claims it and removes the request (via `dishes.suggestion_id`). |
-| Similar-dish check | Claiming "steamed brussels sprouts" when "roasted brussel sprouts" is already on the menu asks "Are you sure?" first. Pure keyword matching in `src/lib/similar.ts` (cooking words stripped, plurals/accents/typos/synonyms normalised, generic words like "salad" ignored): no AI, instant, free. |
-| Design | Editorial invitation: alabaster paper, charcoal ink, burgundy and antique brass, Cormorant Garamond + Plus Jakarta Sans, hairline rules and hand-drawn pine/candle line art (`src/components/Ornaments.tsx`). Colours are CSS variables in `src/index.css`; light by default; a header toggle switches to a candlelit dark palette (the welcome screen always stays light). |
+| Guest list | Signing up means you're coming: no RSVP statuses or +1s. Tapping a guest shows their dishes. Guests can rename themselves, say they can't make it, or **Leave** (removes their dishes too). |
+| Ideas | "Generate me an idea": pick Mains, Sides, Desserts or Drinks and Claude (`/api/idea`) reads the current menu and suggests western Christmas dishes nobody has claimed; each is also checked with the similar-dish matcher. "More ideas" avoids repeats. Without an AI key, a curated list is used. **See the recipe** opens the recipe helper for that dish. |
+| Recipe helper | `/api/recipe` returns a recipe scaled to the headcount as structured JSON (ingredients, kit, method, scaling notes, transport and reheating tips). Opened from an idea or the claim form it generates straight away; from "Cooking for a crowd?" it shows the form first. The recipe can be claimed in one tap. |
+| Similar-dish check | Claiming "steamed brussels sprouts" when "roasted brussel sprouts" is already on the menu asks "Are you sure?" first. Pure keyword matching in `src/lib/similar.ts` (cooking words stripped, plurals/accents/typos/synonyms normalised, generic words ignored): no AI, instant, free. |
 | Same name, same guest | Typing a name that's already on the guest list (any device, case-insensitive) makes this device that guest: `join_as_guest` links the device's anonymous id to the existing guest via `guest_aliases`, and every ownership rule uses `my_owner_uid()`. Old duplicates collapse into the earliest entry. "Not you?" signs the phone out and starts a fresh guest. Anyone who knows a name can act as that guest, which is fine for a family page. |
 | Welcome | A wrapped gift (burgundy, antique-gold ribbon) that unties and opens into the invitation card; "Skip" and reduced motion go straight to the card. |
 | Guest identity | On first visit the app calls `supabase.auth.signInAnonymously()`. Each browser gets a persistent user id; their name is remembered in localStorage. |
 | Permissions | RLS: anyone can read; signed-in (including anonymous) users can insert rows only with their own `user_id`; update and delete only where `user_id = auth.uid()` or the caller is in `hosts`. The UI hides buttons too, but the database is what enforces it. |
-| Device recovery | After a guest's first sign-up they're offered a private "edit link" (`/#recover=<code>`), sent to themselves via WhatsApp. Only a SHA-256 hash of the code is stored. Opening it on another phone calls `redeem_recovery_code`, which moves that guest's dishes, guest-list entry and host flag to the new device. |
+| Device recovery | Older private edit links (`/#recover=<code>`) still work: opening one calls `redeem_recovery_code`, which moves that guest's dishes, guest-list entry and host flag to the new device. Only a SHA-256 hash of the code is stored. The app no longer offers new links. |
 | Real-time | Supabase Realtime `postgres_changes` on `dishes`, `rsvps` and `event_details`. The page also resyncs on reconnect and when a phone comes back to the tab. |
 | Optimistic UI | Changes appear instantly and are rolled back with a friendly message if the write fails. |
 | Host mode | Footer → **Host** → PIN → `verify_host_pin` RPC compares against Vault and inserts the caller into `hosts`. Hosts can edit event details, adjust targets, edit or remove anything, and copy or send a WhatsApp summary. |
@@ -160,8 +238,9 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
   `await fetch(...)` or the Supabase client to update a dish owned by browser
   B. Zero rows change. (The SQL tests we ran cover insert-as-someone-else,
   update and delete of others' rows, and non-host event edits.)
-- **Recovery:** claim a dish in browser A → "Save your edit link" → copy it →
-  open it in browser B. B can now edit the dish; A can't.
+- **Leave:** claim a dish, tap **Leave** in the footer and confirm. The dish
+  and your guest-list entry disappear in every open browser, and this one
+  returns to the welcome screen.
 - **PIN not in the bundle:** `npm run build && grep -r "your-pin" dist`
   finds nothing. The PIN only exists in Supabase Vault.
 - **360 px, dark mode, reduced motion:** nothing overflows at 360 px; colours
@@ -172,11 +251,13 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
 
 ```
 api/recipe.ts                 Claude recipe function (Vercel serverless)
+api/idea.ts                   Claude dish-idea function (Vercel serverless)
 supabase/schema.sql           Tables, RLS, RPCs, realtime, seed
 src/lib/supabaseBackend.ts    Live data layer
 src/lib/demoBackend.ts        Demo Mode (localStorage, cross-tab sync)
 src/lib/sampleRecipes.ts      Mock-mode recipes + scaling rules
 src/state/potluck.tsx         State, optimistic updates, realtime merge
-src/components/               UI (header, balance bars, menu board, forms, host, recipe helper)
+src/components/               UI (header, menu, guest list, forms, ideas, host, recipe helper)
+src/components/Illustrations.tsx  Hand-drawn SVG art, course icons and the elves animation
 public/og-image.jpg           WhatsApp / social preview card
 ```

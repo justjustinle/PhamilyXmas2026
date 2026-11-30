@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["api", "src/lib/recipeTypes.ts"]
+  "include": ["api", "src/lib/recipeTypes.ts", "src/lib/ideaTypes.ts"]
 }

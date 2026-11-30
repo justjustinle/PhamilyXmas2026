@@ -13,7 +13,7 @@ function siteUrlPlugin(siteUrl: string): Plugin {
   };
 }
 
-// `npm run dev` serves /api/recipe too (Vercel does this in production), so the
+// `npm run dev` serves /api/recipe and /api/idea too (Vercel does this in production), so the
 // AI assistant works locally when ANTHROPIC_API_KEY is in .env.local.
 function devApiPlugin(env: Record<string, string>): Plugin {
   return {
@@ -23,18 +23,20 @@ function devApiPlugin(env: Record<string, string>): Plugin {
       for (const k of ['ANTHROPIC_API_KEY', 'RECIPE_MODEL', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']) {
         if (env[k] && !process.env[k]) process.env[k] = env[k];
       }
-      server.middlewares.use('/api/recipe', async (req, res) => {
+      server.middlewares.use(async (req, res, next) => {
+        const m = req.url?.match(/^\/api\/(recipe|idea)(?:\?|$)/);
+        if (!m) return next();
         try {
           const chunks: Buffer[] = [];
           for await (const c of req) chunks.push(c as Buffer);
           const headers = new Headers();
           for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-          const request = new Request('http://localhost/api/recipe', {
+          const request = new Request(`http://localhost/api/${m[1]}`, {
             method: req.method,
             headers,
             body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
           });
-          const mod = (await server.ssrLoadModule('/api/recipe.ts')) as {
+          const mod = (await server.ssrLoadModule(`/api/${m[1]}.ts`)) as {
             POST: (r: Request) => Promise<Response>;
           };
           const response = req.method === 'POST' ? await mod.POST(request) : new Response(null, { status: 405 });

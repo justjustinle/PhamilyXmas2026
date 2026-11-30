@@ -15,6 +15,7 @@ const DESCRIPTORS = new Set(
   `roast roasted steamed steam fried fry deep pan stir baked bake grilled grill braised braise boiled
    boil poached poach smoked smoke toasted toast mashed mash glazed sauteed seared charred caramelised
    caramelized slow cooked cook pickled marinated stuffed whipped chopped sliced crushed
+   mulled infused spiked candied iced frozen sparkling hot
    homemade home made mum mums mom moms grandma grandmas nana nanas granny aunty auntie my our the a an
    and with of in on style classic traditional easy simple quick fresh festive christmas xmas mini
    big small little large crispy creamy sticky spicy hot cold warm chilled extra best famous special

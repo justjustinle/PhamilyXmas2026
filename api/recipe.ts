@@ -14,8 +14,8 @@ import {
   type RecipeRequest,
   type RecipeResponse,
 } from '../src/lib/recipeTypes.js'; // .js: Vercel runs this as native ESM
+import { MODEL, callerId, fallbackParams, json, rateLimited } from './_lib/guard.js';
 
-const MODEL = process.env.RECIPE_MODEL || 'claude-sonnet-5-5';
 
 const SYSTEM_PROMPT = `You are a warm, practical Christmas potluck chef helping a family member cook one dish for a shared Christmas Day table. You write recipes that work at home, in ordinary kitchens, for a crowd.
 
@@ -51,42 +51,6 @@ function userPrompt(r: RecipeRequest): string {
   ].join('\n');
 }
 
-// Best-effort per-instance rate limit, so a leaked link can't run up the bill.
-const hits = new Map<string, number[]>();
-function rateLimited(key: string, limit = 8, windowMs = 10 * 60_000): boolean {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
-  hits.set(key, recent);
-  return recent.length > limit;
-}
-
-/**
- * When Supabase is configured, require a valid session token (every guest
- * gets an anonymous one automatically), so only people using the app can
- * call the model.
- */
-async function callerId(request: Request): Promise<string | null> {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const anon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
-  if (!url || !anon) return `ip:${ip}`;
-  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return null;
-  const res = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, {
-    headers: { apikey: anon, authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) return null;
-  const user = (await res.json()) as { id?: string };
-  return user.id ? `user:${user.id}` : null;
-}
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  });
-
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) {
     return json({ mock: true, error: 'AI is not configured on this site.' }, 503);
@@ -102,14 +66,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!input) return json({ error: 'Tell me which dish you want to make.' }, 400);
 
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-  // Server-side refusal fallback is available for Sonnet, not Haiku.
-  const useFallback = MODEL.startsWith('claude-sonnet-5');
 
   try {
     const response = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 8000,
-      ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+      ...fallbackParams(),
       system: SYSTEM_PROMPT,
       // A recipe is not a hard reasoning task: low effort keeps it quick.
       output_config: {

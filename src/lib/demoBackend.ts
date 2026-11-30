@@ -8,7 +8,7 @@ import { store, uuid } from './util';
  * `storage` event, and ownership rules mirror the real RLS policies.
  */
 
-const DATA_KEY = 'phamily.demo.data.v6';
+const DATA_KEY = 'phamily.demo.data.v7';
 const UID_KEY = 'phamily.demo.uid';
 
 interface DemoData extends Snapshot {
@@ -61,7 +61,7 @@ function seed(): DemoData {
   return {
     event: { ...DEFAULT_EVENT, updated_at: iso(800) },
     dishes: [
-      dish(1, 'Auntie Mai', 'Crispy spring rolls', 'sides', ['vegetarian', 'dairy_free'], 'Makes about 30'),
+      dish(1, 'Auntie Mai', 'Sage & onion stuffing', 'sides', [], 'A big tray, crispy on top'),
       dish(2, 'Uncle Tuan', 'Honey-glazed roast turkey', 'mains', ['gluten_free', 'dairy_free'], 'Needs 15 mins in the oven'),
       dish(3, 'Grandma Hoa', 'Rosemary roast potatoes', 'sides', ['vegan', 'vegetarian', 'gluten_free', 'dairy_free']),
       dish(4, 'Linh', 'Christmas pudding', 'desserts', ['vegetarian', 'contains_alcohol'], 'Serves 10. Brandy butter on the side'),

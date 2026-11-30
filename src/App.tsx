@@ -8,7 +8,7 @@ import { MenuBoard } from './components/MenuBoard';
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
 import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
-import { IdeasBoard, SuggestForm } from './components/Ideas';
+import { IdeaGenerator, IdeasBoard, SuggestForm } from './components/Ideas';
 import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
 import { MulledWine, Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
@@ -28,6 +28,7 @@ export default function App() {
   const [guestOpen, setGuestOpen] = useState(false);
   const [guestEditing, setGuestEditing] = useState<Rsvp | undefined>();
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -214,6 +215,7 @@ export default function App() {
             </Vignette>
             <IdeasBoard
               onSuggest={() => setSuggestOpen(true)}
+              onGenerate={() => setGeneratorOpen(true)}
               onPick={(i) =>
                 setDishTarget({
                   kind: 'new',
@@ -318,6 +320,14 @@ export default function App() {
         onRemove={(rsvp) => setConfirm({ kind: 'rsvp', rsvp })}
       />
       <SuggestForm open={suggestOpen} onClose={() => setSuggestOpen(false)} />
+      <IdeaGenerator
+        open={generatorOpen}
+        onClose={() => setGeneratorOpen(false)}
+        onPick={(i) => {
+          setGeneratorOpen(false);
+          setDishTarget({ kind: 'new', fromIdea: true, dishName: i.dishName, category: i.category });
+        }}
+      />
       <HostPinDialog open={pinOpen} onClose={() => setPinOpen(false)} />
       <EventEditor open={eventOpen} onClose={() => setEventOpen(false)} />
       <TargetsEditor open={targetsOpen} onClose={() => setTargetsOpen(false)} />

@@ -12,7 +12,7 @@ export function GuestList({ onEdit, onJoin }: { onEdit: (r: Rsvp) => void; onJoi
   return (
     <Section
       id="guests"
-      title="Who's signed up"
+      title="Guest list"
       aside={
         phase === 'ready' &&
         !myRsvp && (
@@ -23,40 +23,41 @@ export function GuestList({ onEdit, onJoin }: { onEdit: (r: Rsvp) => void; onJoi
       }
     >
       {guests.length === 0 ? (
-        <p className="font-display border-t border-rule pt-5 text-[1.25rem] text-ink-soft italic">
+        <p className="font-display text-center text-[1.25rem] text-ink-soft italic">
           Nobody yet. The table is waiting.
         </p>
       ) : (
-        <ul className="border-t border-rule">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
           {guests.map((r) => {
             const mine = r.user_id === userId;
             const sample = mode === 'demo' && r.user_id.startsWith(SAMPLE_PREFIX);
             const n = dishCount(r.user_id);
-            const label = `${n} ${n === 1 ? 'dish' : 'dishes'}`;
+            const label = n === 0 ? 'no dish yet' : `${n} ${n === 1 ? 'dish' : 'dishes'}`;
             const row = (
               <>
-                <span className="font-display text-[1.35rem] leading-tight text-ink">
+                <span className="font-display block text-[1.35rem] leading-tight break-words text-ink transition-colors">
                   {r.name}
                   {mine && <span className="text-brass"> (you)</span>}
-                  {sample && <span className="text-[0.9rem] text-ink-faint"> · sample</span>}
                 </span>
-                <span className="leader" aria-hidden />
-                <span className={`shrink-0 text-sm tabular-nums ${n > 0 ? 'text-ink' : 'text-ink-faint italic'}`}>{label}</span>
+                <span className={`mt-0.5 block text-[0.8125rem] ${n > 0 ? 'text-ink-soft' : 'text-ink-faint italic'}`}>
+                  {label}
+                  {sample && ' · sample'}
+                </span>
               </>
             );
             return (
-              <li key={r.id} className="border-b border-rule/70">
+              <li key={r.id} className="text-center">
                 {canEdit(r) ? (
                   <button
                     type="button"
                     onClick={() => onEdit(r)}
-                    className="flex min-h-14 w-full items-baseline gap-3 py-3 text-left transition-colors hover:[&>span:first-child]:text-wine"
+                    className="w-full rounded-sm py-1 hover:[&>span:first-child]:text-wine"
                     aria-label={`${r.name}, ${label}. Edit`}
                   >
                     {row}
                   </button>
                 ) : (
-                  <div className="flex min-h-14 items-baseline gap-3 py-3">{row}</div>
+                  <div className="py-1">{row}</div>
                 )}
               </li>
             );

@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CATEGORIES, CATEGORY_BY_ID, LIMITS } from '../lib/constants';
 import type { CategoryId, TagId } from '../lib/types';
@@ -6,6 +7,7 @@ import { usePotluck } from '../state/potluck';
 import { useToast } from '../state/toasts';
 import { fetchIdeas, IdeaError } from '../lib/ideaClient';
 import { IDEA_COURSES, type Idea, type IdeaCourse } from '../lib/ideaTypes';
+import { ElvesAtWork } from './Illustrations';
 import { Button, Field, Section, Sheet, Toggle, inputClass } from './ui';
 
 export interface PickedIdea {
@@ -38,18 +40,10 @@ export function IdeasBoard({
   const open = suggestions.filter((s) => !taken.has(s.id)).sort((a, b) => need(a.category) - need(b.category));
 
   return (
-    <Section
-      id="ideas"
-      title="Need an idea?"
-      aside={
-        <Button variant="link" onClick={onGenerate} className="!text-wine !decoration-wine/30">
-          Generate me an idea
-        </Button>
-      }
-    >
+    <Section id="ideas" title="Need an idea?">
       {open.length === 0 ? (
-        <p className="font-display border-t border-rule pt-5 text-[1.25rem] text-ink-soft italic">
-          No requests yet. Generate an idea, or ask for something you're craving.
+        <p className="font-display text-center text-[1.2rem] leading-snug text-balance text-ink-soft italic">
+          No requests yet. Let us suggest something, or ask for a dish you're craving.
         </p>
       ) : (
         <ul className="divide-y divide-rule border-y border-rule">
@@ -92,9 +86,13 @@ export function IdeasBoard({
           })}
         </ul>
       )}
-      <div className="mt-5">
-        <Button variant="link" onClick={onSuggest}>
-          Make a request
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <Button onClick={onGenerate} className="w-full">
+          <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
+          Generate an idea
+        </Button>
+        <Button variant="secondary" onClick={onSuggest} className="w-full">
+          Request a dish
         </Button>
       </div>
     </Section>
@@ -259,9 +257,10 @@ export function IdeaGenerator({
       </fieldset>
 
       {loading ? (
-        <p className="font-display py-10 text-center text-[1.4rem] text-ink-soft italic" aria-live="polite">
-          Reading the menu…
-        </p>
+        <div className="py-6 text-center" aria-live="polite" aria-busy="true">
+          <ElvesAtWork className="mx-auto h-24 w-full max-w-xs" />
+          <p className="font-display mt-4 text-[1.4rem] text-ink-soft italic">The elves are reading the menu…</p>
+        </div>
       ) : ideas ? (
         <div aria-live="polite">
           {ideas.length === 0 ? (

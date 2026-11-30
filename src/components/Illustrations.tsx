@@ -345,3 +345,70 @@ export function Feast({ className = '' }: Art) {
     </svg>
   );
 }
+
+/** One running elf, feet at the origin, facing right, carrying a present. */
+function Elf({ box, ribbon, hat }: { box: string; ribbon: string; hat: string }) {
+  return (
+    <g className="elf-hop">
+      {/* legs swing from the hip */}
+      <path className="elf-leg elf-leg-a" d="M-2 -12 L-2 -1 L1 -1" {...line} />
+      <path className="elf-leg elf-leg-b" d="M2 -12 L2 -1 L5 -1" {...line} />
+      {/* tunic with a brass belt */}
+      <path d="M-7 -11 L-5 -23 Q0 -25 5 -23 L7 -11 Q0 -9 -7 -11 Z" fill={pine} fillOpacity="0.28" stroke={ink} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M-6 -15 Q0 -13.5 6 -15" stroke={brass} strokeWidth="1.2" fill="none" />
+      {/* head, pointy ear, rosy cheek */}
+      <path d="M-5.6 -30 L-9 -32.5 L-5.2 -27.6" {...line} fill={paper} />
+      <circle cx="0" cy="-29.5" r="5.4" fill={paper} stroke={ink} strokeWidth="1.1" />
+      <circle cx="2.4" cy="-30.4" r="0.7" fill={ink} />
+      <circle cx="2.6" cy="-27.6" r="1.2" fill={wine} fillOpacity="0.35" />
+      {/* floppy hat with a bobble */}
+      <path d="M-6 -32 Q0 -36 6 -32 Q5 -40 -1 -43 Q7 -44 12 -40 Q4 -42 -6 -32 Z" fill={hat} stroke={ink} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M-6.4 -32 Q0 -35.6 6.4 -32" stroke={ink} strokeWidth="1.6" strokeLinecap="round" fill="none" opacity="0.18" />
+      <circle cx="12.4" cy="-39.8" r="1.8" fill={brass} />
+      {/* arm and the present */}
+      <path d="M1 -21 L8 -18" {...line} />
+      <rect x="6" y="-25" width="11" height="9.5" rx="0.6" fill={box} stroke={ink} strokeWidth="1" />
+      <path d="M11.5 -25 V-15.5 M6 -20.2 H17" stroke={ribbon} strokeWidth="1.2" />
+      <path d="M11.5 -25 Q8.5 -28.5 9.6 -25 M11.5 -25 Q14.5 -28.5 13.4 -25" stroke={ribbon} strokeWidth="1" fill="none" />
+    </g>
+  );
+}
+
+/**
+ * Loading scene for AI waits: elves dash across the workshop floor
+ * delivering presents to a growing pile.
+ */
+export function ElvesAtWork({ className = '' }: Art) {
+  return (
+    <svg viewBox="0 0 240 96" className={className} aria-hidden>
+      <path d="M8 86 H232" stroke="var(--rule)" strokeWidth="1" />
+      {/* the pile */}
+      <g transform="translate(196 86)">
+        <rect x="-16" y="-14" width="17" height="14" rx="0.6" fill={wine} fillOpacity="0.85" stroke={ink} strokeWidth="1" />
+        <path d="M-7.5 -14 V0" stroke={brass} strokeWidth="1.3" />
+        <rect x="2" y="-11" width="14" height="11" rx="0.6" fill={pine} fillOpacity="0.3" stroke={ink} strokeWidth="1" />
+        <path d="M2 -5.5 H16 M9 -11 V0" stroke={wine} strokeWidth="1.1" />
+        <g className="pile-bump">
+          <rect x="-9" y="-25" width="13" height="11" rx="0.6" fill={brass} fillOpacity="0.4" stroke={ink} strokeWidth="1" />
+          <path d="M-2.5 -25 V-14" stroke={wine} strokeWidth="1.1" />
+          <path d="M-2.5 -25 Q-6 -29 -4.6 -25 M-2.5 -25 Q1 -29 -0.4 -25" stroke={wine} strokeWidth="1" fill="none" />
+        </g>
+      </g>
+      {/* twinkles above the pile */}
+      <g fill={brass}>
+        <path className="star-twinkle" d="M214 44l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" />
+        <path className="star-twinkle" style={{ animationDelay: '-1.6s' }} d="M180 50l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z" />
+      </g>
+      <g transform="translate(70 86)">
+        <g className="elf-run">
+          <Elf box={wine} ribbon={brass} hat={pine} />
+        </g>
+      </g>
+      <g transform="translate(120 86)">
+        <g className="elf-run" style={{ animationDelay: '-1.4s' }}>
+          <Elf box={brass} ribbon={wine} hat={wine} />
+        </g>
+      </g>
+    </svg>
+  );
+}

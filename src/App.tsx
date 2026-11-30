@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Lightbulb } from 'lucide-react';
 import { CategoryBalance } from './components/CategoryBalance';
 import { DishForm, type DishFormTarget } from './components/DishForm';
 import { GuestList } from './components/Guests';
@@ -217,27 +218,29 @@ export default function App() {
             <Vignette>
               <Pudding className="h-20 w-auto" />
             </Vignette>
-            <IdeasBoard
-              onSuggest={() => setSuggestOpen(true)}
-              onGenerate={() => setGeneratorOpen(true)}
-              onPick={(i) =>
-                setDishTarget({
-                  kind: 'new',
-                  fromIdea: true,
-                  dishName: i.dishName,
-                  category: i.category,
-                  tags: i.tags,
-                  notes: i.notes,
-                  suggestionId: i.suggestionId,
-                })
-              }
-            />
-            <RecipeHelperCard
-              onOpen={() => {
-                setRecipeDish('');
-                setRecipeOpen(true);
-              }}
-            />
+            <div className="space-y-8">
+              <IdeasBoard
+                onSuggest={() => setSuggestOpen(true)}
+                onGenerate={() => setGeneratorOpen(true)}
+                onPick={(i) =>
+                  setDishTarget({
+                    kind: 'new',
+                    fromIdea: true,
+                    dishName: i.dishName,
+                    category: i.category,
+                    tags: i.tags,
+                    notes: i.notes,
+                    suggestionId: i.suggestionId,
+                  })
+                }
+              />
+              <RecipeHelperCard
+                onOpen={() => {
+                  setRecipeDish('');
+                  setRecipeOpen(true);
+                }}
+              />
+            </div>
           </div>
         )}
 
@@ -276,12 +279,13 @@ export default function App() {
         }`}
         aria-hidden={!showDock}
       >
-        <div className="mx-auto flex max-w-md items-center gap-5">
+        <div className="mx-auto flex max-w-md items-center gap-3">
           <Button tabIndex={showDock ? 0 : -1} arrow onClick={() => claim()} className="flex-1">
             Claim a dish
           </Button>
-          <Button tabIndex={showDock ? 0 : -1} variant="link" onClick={scrollToIdeas} className="shrink-0">
-            An idea?
+          <Button tabIndex={showDock ? 0 : -1} variant="secondary" onClick={scrollToIdeas} className="shrink-0 !px-4">
+            <Lightbulb className="size-4" strokeWidth={1.75} aria-hidden />
+            Ideas
           </Button>
         </div>
       </div>

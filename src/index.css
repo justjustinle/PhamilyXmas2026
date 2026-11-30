@@ -275,3 +275,25 @@ body {
   .recipe-print section, .recipe-print li { break-inside: avoid; }
   .no-print { display: none !important; }
 }
+
+/* ---------- Elves at work (AI loading) ---------- */
+.elf-run { animation: elf-run 2.8s linear infinite; }
+@keyframes elf-run {
+  0% { transform: translateX(-90px); opacity: 0; }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  92%, 100% { transform: translateX(100px); opacity: 0; }
+}
+.elf-hop { animation: elf-hop 0.35s ease-in-out infinite alternate; }
+@keyframes elf-hop { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+.elf-leg { transform-box: fill-box; transform-origin: top center; animation: elf-leg 0.35s ease-in-out infinite alternate; }
+.elf-leg-b { animation-direction: alternate-reverse; }
+@keyframes elf-leg { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+.pile-bump { transform-box: fill-box; transform-origin: bottom center; animation: pile-bump 1.4s ease-in-out infinite; }
+@keyframes pile-bump {
+  0%, 70%, 100% { transform: translateY(0) scale(1); }
+  80% { transform: translateY(-2px) scale(1.05, 0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elf-run, .elf-hop, .elf-leg, .pile-bump { animation: none !important; }
+}

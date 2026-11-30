@@ -8,7 +8,7 @@ import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
 import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
-import { IdeaGenerator, IdeasBoard, SuggestForm } from './components/Ideas';
+import { IdeaGenerator } from './components/Ideas';
 import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
 import { Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
@@ -27,7 +27,6 @@ export default function App() {
   const [dishTarget, setDishTarget] = useState<DishFormTarget | null>(null);
   const [guestOpen, setGuestOpen] = useState(false);
   const [guestEditing, setGuestEditing] = useState<Rsvp | undefined>();
-  const [suggestOpen, setSuggestOpen] = useState(false);
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
@@ -66,8 +65,6 @@ export default function App() {
   }, [p.phase, welcomed]);
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
-  const scrollToIdeas = () =>
-    document.getElementById('ideas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   /** After a guest's first dish, offer the recovery link once. */
   const afterSave = (isNew: boolean) => {
@@ -218,29 +215,12 @@ export default function App() {
             <Vignette>
               <Pudding className="h-20 w-auto" />
             </Vignette>
-            <div className="space-y-8">
-              <IdeasBoard
-                onSuggest={() => setSuggestOpen(true)}
-                onGenerate={() => setGeneratorOpen(true)}
-                onPick={(i) =>
-                  setDishTarget({
-                    kind: 'new',
-                    fromIdea: true,
-                    dishName: i.dishName,
-                    category: i.category,
-                    tags: i.tags,
-                    notes: i.notes,
-                    suggestionId: i.suggestionId,
-                  })
-                }
-              />
-              <RecipeHelperCard
-                onOpen={() => {
-                  setRecipeDish('');
-                  setRecipeOpen(true);
-                }}
-              />
-            </div>
+            <RecipeHelperCard
+              onOpen={() => {
+                setRecipeDish('');
+                setRecipeOpen(true);
+              }}
+            />
           </div>
         )}
 
@@ -283,7 +263,7 @@ export default function App() {
           <Button tabIndex={showDock ? 0 : -1} arrow onClick={() => claim()} className="flex-1">
             Claim a dish
           </Button>
-          <Button tabIndex={showDock ? 0 : -1} variant="secondary" onClick={scrollToIdeas} className="shrink-0 !px-4">
+          <Button tabIndex={showDock ? 0 : -1} variant="secondary" onClick={() => setGeneratorOpen(true)} className="shrink-0 !px-4">
             <Lightbulb className="size-4" strokeWidth={1.75} aria-hidden />
             Ideas
           </Button>
@@ -318,7 +298,6 @@ export default function App() {
         onClose={() => setGuestOpen(false)}
         onRemove={(rsvp) => setConfirm({ kind: 'rsvp', rsvp })}
       />
-      <SuggestForm open={suggestOpen} onClose={() => setSuggestOpen(false)} />
       <IdeaGenerator
         open={generatorOpen}
         onClose={() => setGeneratorOpen(false)}

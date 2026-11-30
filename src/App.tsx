@@ -18,7 +18,7 @@ import { initialRecoveryCode, usePotluck } from './state/potluck';
 import { celebrate } from './lib/motion';
 import { useToast } from './state/toasts';
 
-type Confirm = { kind: 'dish'; dish: Dish } | { kind: 'rsvp'; rsvp: Rsvp } | null;
+type Confirm = { kind: 'dish'; dish: Dish } | { kind: 'rsvp'; rsvp: Rsvp } | { kind: 'leave' } | null;
 
 export default function App() {
   const p = usePotluck();
@@ -62,6 +62,27 @@ export default function App() {
     io.observe(el);
     return () => io.disconnect();
   }, [p.phase, welcomed]);
+
+  const myDishes = p.dishes.filter((d) => d.user_id === p.userId);
+
+  /** A different person on this phone (or someone who left): start a fresh identity, then ask their name. */
+  const startFresh = () => {
+    store.remove(KEYS.name);
+    store.remove(KEYS.recoveryCode);
+    store.remove(KEYS.notComing);
+    setGuestName('');
+    setWelcomed(false);
+    void p.resetIdentity().catch(() => {});
+  };
+
+  /** Leave: take this guest's dishes and RSVP off the board, then forget them on this device. */
+  const leave = async () => {
+    store.set(KEYS.notComing, '1');
+    for (const d of myDishes) if (!(await p.deleteDish(d))) return void toast.error("Couldn't remove everything. Try again.");
+    if (p.myRsvp && !(await p.deleteRsvp(p.myRsvp))) return void toast.error("Couldn't remove everything. Try again.");
+    startFresh();
+    toast.info("You've left the dinner.");
+  };
 
   const claim = (category?: CategoryId) => setDishTarget({ kind: 'new', category });
 
@@ -166,15 +187,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         guestName={p.myRsvp?.name || guestName || store.get(KEYS.name) || ''}
-        onSwitchGuest={() => {
-          // A different person on this phone: start a fresh identity, then ask their name.
-          store.remove(KEYS.name);
-          store.remove(KEYS.recoveryCode);
-          store.remove(KEYS.notComing);
-          setGuestName('');
-          setWelcomed(false);
-          void p.resetIdentity().catch(() => {});
-        }}
+        onSwitchGuest={startFresh}
       />
 
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-32">
@@ -232,6 +245,11 @@ export default function App() {
             Share on WhatsApp
           </Button>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
+            {(p.myRsvp || myDishes.length > 0) && (
+              <button type="button" onClick={() => setConfirm({ kind: 'leave' })} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
+                Leave
+              </button>
+            )}
             {!p.isHost && (
               <button type="button" onClick={() => setPinOpen(true)} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
                 Host
@@ -307,7 +325,15 @@ export default function App() {
         open={!!confirm}
         onClose={() => setConfirm(null)}
         kicker={confirm?.kind === 'dish' ? 'The menu' : 'The guest list'}
-        title={confirm?.kind === 'rsvp' ? (confirm.rsvp.user_id === p.userId ? "Can't make it?" : 'Remove this guest?') : 'Remove this dish?'}
+        title={
+          confirm?.kind === 'leave'
+            ? 'Leave the dinner?'
+            : confirm?.kind === 'rsvp'
+              ? confirm.rsvp.user_id === p.userId
+                ? "Can't make it?"
+                : 'Remove this guest?'
+              : 'Remove this dish?'
+        }
       >
         <p className="font-display mb-9 text-[1.25rem] leading-snug text-ink-soft italic">
           {confirm?.kind === 'dish' && <>{confirm.dish.dish_name} will come off everyone's menu.</>}
@@ -315,6 +341,10 @@ export default function App() {
             (confirm.rsvp.user_id === p.userId
               ? "You'll be taken off the guest list. Your dishes stay on the menu."
               : `${confirm.rsvp.name} will come off the guest list.`)}
+          {confirm?.kind === 'leave' &&
+            (myDishes.length > 0
+              ? `You'll come off the guest list, and your ${myDishes.length === 1 ? 'dish' : `${myDishes.length} dishes`} will be removed from the menu.`
+              : "You'll come off the guest list.")}
         </p>
         <Button
           className="w-full"
@@ -322,6 +352,7 @@ export default function App() {
             const c = confirm;
             setConfirm(null);
             if (!c) return;
+            if (c.kind === 'leave') return void leave();
             const self = c.kind === 'rsvp' && c.rsvp.user_id === p.userId;
             if (self) store.set(KEYS.notComing, '1');
             const ok = c.kind === 'dish' ? await p.deleteDish(c.dish) : await p.deleteRsvp(c.rsvp);
@@ -329,11 +360,11 @@ export default function App() {
             if (ok) toast.info('Removed.');
           }}
         >
-          Remove
+          {confirm?.kind === 'leave' ? 'Leave' : 'Remove'}
         </Button>
         <div className="mt-3 text-center">
           <Button variant="link" onClick={() => setConfirm(null)}>
-            Keep it
+            {confirm?.kind === 'leave' ? 'Stay' : 'Keep it'}
           </Button>
         </div>
       </Sheet>

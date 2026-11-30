@@ -13,7 +13,7 @@ import {
   normaliseRequest,
   type RecipeRequest,
   type RecipeResponse,
-} from '../src/lib/recipeTypes';
+} from '../src/lib/recipeTypes.js'; // .js: Vercel runs this as native ESM
 
 const MODEL = process.env.RECIPE_MODEL || 'claude-sonnet-5-5';
 
@@ -135,7 +135,8 @@ export async function POST(request: Request): Promise<Response> {
     if (e instanceof Anthropic.RateLimitError) {
       return json({ error: 'The recipe kitchen is busy. Try again in a minute.' }, 429);
     }
-    if (e instanceof Anthropic.AuthenticationError) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+      console.error('recipe: Anthropic rejected the API key', e.status, e.message);
       return json({ mock: true, error: 'AI key is not valid.' }, 503);
     }
     if (e instanceof Anthropic.APIConnectionError) {

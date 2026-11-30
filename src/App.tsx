@@ -4,14 +4,13 @@ import { DishForm, type DishFormTarget } from './components/DishForm';
 import { GuestList } from './components/Guests';
 import { Header } from './components/Header';
 import { EventEditor, HostBar, HostPinDialog, TargetsEditor } from './components/Host';
-import { MenuBoard } from './components/MenuBoard';
 import { RecipeAssistant, RecipeHelperCard } from './components/RecipeAssistant';
 import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
 import { IdeaGenerator, IdeasBoard, SuggestForm } from './components/Ideas';
 import { Welcome } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
-import { MulledWine, Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
+import { Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
 import { Sprig } from './components/Ornaments';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
 import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
@@ -194,7 +193,12 @@ export default function App() {
           </p>
         ) : (
           <div className="space-y-20 pt-14">
-            <CategoryBalance onClaim={claim} />
+            <CategoryBalance
+              onClaim={claim}
+              onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
+              onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
+              onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
+            />
             <Vignette>
               <Turkey className="h-20 w-auto" />
             </Vignette>
@@ -233,15 +237,6 @@ export default function App() {
                 setRecipeDish('');
                 setRecipeOpen(true);
               }}
-            />
-            <Vignette>
-              <MulledWine className="h-20 w-auto" />
-            </Vignette>
-            <MenuBoard
-              onClaim={claim}
-              onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
-              onSimilar={(d) => setDishTarget({ kind: 'new', category: d.category, tags: d.tags, similarTo: d.dish_name })}
-              onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
           </div>
         )}

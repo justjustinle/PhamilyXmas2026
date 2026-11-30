@@ -144,7 +144,7 @@ function DishRow({
   return (
     <li className="py-4 first:pt-1">
       <p className="font-display text-[1.45rem] leading-[1.1] break-words text-ink">{dish.dish_name}</p>
-      <p className="mt-1 text-[0.9375rem] text-ink-soft">
+      <p className="mt-1 text-[0.8125rem] tracking-wide text-ink-faint">
         {who}
         {mine && <span className="text-brass"> (you)</span>}
         {sample && <span className="text-ink-faint"> · sample</span>}

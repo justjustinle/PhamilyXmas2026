@@ -10,7 +10,8 @@ import { RecoveryDialog } from './components/Recovery';
 import { GuestForm } from './components/GuestForm';
 import { IdeasBoard, SuggestForm } from './components/Ideas';
 import { Welcome } from './components/Welcome';
-import { Button, Divider, Sheet } from './components/ui';
+import { Button, Sheet } from './components/ui';
+import { MulledWine, Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
 import { Sprig } from './components/Ornaments';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
 import { KEYS, inviteMessage, store, whatsappLink } from './lib/util';
@@ -193,7 +194,9 @@ export default function App() {
         ) : (
           <div className="space-y-20 pt-14">
             <CategoryBalance onClaim={claim} />
-            <Divider />
+            <Vignette>
+              <Turkey className="h-20 w-auto" />
+            </Vignette>
             <GuestList
               onJoin={() => {
                 store.remove(KEYS.notComing);
@@ -206,7 +209,9 @@ export default function App() {
                 setGuestOpen(true);
               }}
             />
-            <Divider />
+            <Vignette>
+              <Pudding className="h-20 w-auto" />
+            </Vignette>
             <IdeasBoard
               onSuggest={() => setSuggestOpen(true)}
               onPick={(i) =>
@@ -227,7 +232,9 @@ export default function App() {
                 setRecipeOpen(true);
               }}
             />
-            <Divider />
+            <Vignette>
+              <MulledWine className="h-20 w-auto" />
+            </Vignette>
             <MenuBoard
               onClaim={claim}
               onEdit={(dish) => setDishTarget({ kind: 'edit', dish })}
@@ -238,7 +245,9 @@ export default function App() {
         )}
 
         <footer className="mt-24 text-center">
-          <Divider className="mx-auto max-w-xs" />
+          <Vignette className="mx-auto max-w-sm">
+            <Santa className="h-28 w-auto" />
+          </Vignette>
           <Button
             variant="secondary"
             arrow

@@ -2,7 +2,8 @@ import { Moon, Sun } from 'lucide-react';
 import { forwardRef } from 'react';
 import { daysUntil, dishesStillNeeded } from '../lib/util';
 import { usePotluck } from '../state/potluck';
-import { Button, Divider } from './ui';
+import { Tree, Vignette } from './Illustrations';
+import { Button } from './ui';
 
 /** The invitation masthead: date, title, where & when, the host's note, and the two actions. */
 export const Header = forwardRef<
@@ -73,7 +74,9 @@ export const Header = forwardRef<
         )}
       </h1>
 
-      <Divider className="mx-auto mt-9 max-w-xs" />
+      <Vignette className="mx-auto mt-8 max-w-sm">
+        <Tree className="h-32 w-auto" />
+      </Vignette>
 
       <div className="mx-auto mt-11 flex max-w-sm items-stretch justify-center">
         <div className="flex-1">

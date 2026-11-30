@@ -2,6 +2,7 @@ import { CATEGORIES } from '../lib/constants';
 import type { CategoryId } from '../lib/types';
 import { categoryCounts, neediestCategory, targetsOf } from '../lib/util';
 import { usePotluck } from '../state/potluck';
+import { CourseIcon } from './Illustrations';
 import { Section } from './ui';
 
 /** Course-by-course balance: hairline bars, the neediest course gently called out. */
@@ -29,6 +30,7 @@ export function CategoryBalance({ onClaim }: { onClaim: (c: CategoryId) => void 
               >
                 <span className="flex items-baseline gap-3">
                   <span className="w-7 shrink-0 font-display text-[0.95rem] text-brass">{c.numeral}.</span>
+                  <CourseIcon course={c.id} className="h-5 w-7 shrink-0 self-center" />
                   <span className="font-display min-w-0 flex-1 text-[1.35rem] leading-tight text-ink transition-colors group-hover:text-wine">
                     {c.label}
                   </span>
@@ -36,14 +38,14 @@ export function CategoryBalance({ onClaim }: { onClaim: (c: CategoryId) => void 
                     {n} <span className="text-ink-faint">of</span> {t}
                   </span>
                 </span>
-                <span className="mt-3 ml-10 block h-px bg-rule">
+                <span className="mt-3 ml-[4.75rem] block h-px bg-rule">
                   <span
                     className={`progress-fill block h-[2px] -translate-y-[0.5px] ${n >= t ? 'bg-pine' : 'bg-wine'}`}
                     style={{ width: `${pct}%` }}
                   />
                 </span>
                 {needy && (
-                  <span className="font-display mt-2.5 ml-10 block text-[1.05rem] text-wine italic">
+                  <span className="font-display mt-2.5 ml-[4.75rem] block text-[1.05rem] text-wine italic">
                     We need more of these
                   </span>
                 )}

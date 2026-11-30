@@ -40,6 +40,8 @@ export interface RecipeResponse {
   recipe: Recipe;
   source: 'ai' | 'sample';
   model?: string;
+  /** Shown with a sample recipe when the daily AI cap is reached. */
+  notice?: string;
 }
 
 export const DIET_LABEL: Record<DietFilter, string> = {

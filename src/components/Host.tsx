@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CATEGORIES, LIMITS } from '../lib/constants';
-import type { CategoryId } from '../lib/types';
+import type { CategoryId, Dish, Removed, Rsvp } from '../lib/types';
 import { copyText, friendlyError, targetsOf, whatsappLink, whatsappSummary } from '../lib/util';
 import { usePotluck } from '../state/potluck';
 import { useToast } from '../state/toasts';
@@ -10,7 +10,15 @@ const linkClass =
   'min-h-11 text-[0.9375rem] text-ink underline decoration-rule underline-offset-[6px] transition-colors hover:text-wine hover:decoration-wine';
 
 /** A quiet host strip: a hairline frame and a row of text actions. */
-export function HostBar({ onEditEvent, onTargets }: { onEditEvent: () => void; onTargets: () => void }) {
+export function HostBar({
+  onEditEvent,
+  onTargets,
+  onRemoved,
+}: {
+  onEditEvent: () => void;
+  onTargets: () => void;
+  onRemoved: () => void;
+}) {
   const { event, dishes, rsvps, leaveHost } = usePotluck();
   const toast = useToast();
   const summary = () => whatsappSummary(event, dishes, rsvps);
@@ -36,6 +44,9 @@ export function HostBar({ onEditEvent, onTargets }: { onEditEvent: () => void; o
         </button>
         <button type="button" className={linkClass} onClick={onTargets}>
           Course targets
+        </button>
+        <button type="button" className={linkClass} onClick={onRemoved}>
+          Recently removed
         </button>
         <button
           type="button"
@@ -216,6 +227,109 @@ export function TargetsEditor({ open, onClose }: { open: boolean; onClose: () =>
       >
         Save targets
       </Button>
+    </Sheet>
+  );
+}
+
+const REMOVED_DAYS = 14;
+
+/**
+ * Host only: guests and dishes removed in the last 14 days, each with Restore.
+ * A guest who left is listed once; restoring them also brings back the dishes
+ * that were removed with them.
+ */
+export function RecentlyRemoved({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { fetchRemoved, restoreDish, restoreRsvp } = usePotluck();
+  const toast = useToast();
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const [busy, setBusy] = useState('');
+
+  const load = () =>
+    fetchRemoved(REMOVED_DAYS)
+      .then(setRemoved)
+      .catch((e) => toast.error(friendlyError(e)));
+
+  useEffect(() => {
+    if (!open) return;
+    setRemoved(null);
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Dishes that went with a guest (same person, same moment) are shown under that guest.
+  const withGuest = (d: Dish) => removed?.rsvps.some((r) => r.user_id === d.user_id && r.deleted_at === d.deleted_at);
+  const loose = removed?.dishes.filter((d) => !withGuest(d)) ?? [];
+  const leftWith = (r: Rsvp) => removed?.dishes.filter((d) => d.user_id === r.user_id && d.deleted_at === r.deleted_at) ?? [];
+  const when = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+
+  async function restore(key: string, run: () => Promise<void>, label: string) {
+    setBusy(key);
+    try {
+      await run();
+      toast.success(`${label} is back.`);
+      await load();
+    } catch (e) {
+      toast.error(friendlyError(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const empty = removed && removed.rsvps.length === 0 && loose.length === 0;
+
+  return (
+    <Sheet open={open} onClose={onClose} kicker="Host" title="Recently removed">
+      {!removed ? (
+        <p className="font-display py-6 text-[1.2rem] text-ink-faint italic">Looking…</p>
+      ) : empty ? (
+        <p className="font-display py-6 text-[1.2rem] text-ink-soft italic">Nothing removed in the last {REMOVED_DAYS} days.</p>
+      ) : (
+        <ul className="divide-y divide-rule border-y border-rule">
+          {removed.rsvps.map((r) => {
+            const went = leftWith(r);
+            return (
+              <li key={r.id} className="flex items-start justify-between gap-4 py-4">
+                <div className="min-w-0">
+                  <p className="smallcaps text-brass">Guest</p>
+                  <p className="font-display mt-1 text-[1.35rem] leading-tight break-words text-ink">{r.name}</p>
+                  <p className="mt-1 text-[0.8125rem] text-ink-faint">
+                    {when(r.deleted_at)}
+                    {went.length > 0 && ` · with ${went.map((d) => d.dish_name).join(', ')}`}
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  className="shrink-0 !px-4"
+                  disabled={!!busy}
+                  onClick={() => restore(r.id, () => restoreRsvp(r), r.name)}
+                >
+                  Restore
+                </Button>
+              </li>
+            );
+          })}
+          {loose.map((d) => (
+            <li key={d.id} className="flex items-start justify-between gap-4 py-4">
+              <div className="min-w-0">
+                <p className="smallcaps text-brass">Dish</p>
+                <p className="font-display mt-1 text-[1.35rem] leading-tight break-words text-ink">{d.dish_name}</p>
+                <p className="mt-1 text-[0.8125rem] text-ink-faint">
+                  {d.guest_name} · {when(d.deleted_at)}
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                className="shrink-0 !px-4"
+                disabled={!!busy}
+                onClick={() => restore(d.id, () => restoreDish(d), d.dish_name)}
+              >
+                Restore
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Sheet>
   );
 }

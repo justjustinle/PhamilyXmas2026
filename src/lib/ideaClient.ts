@@ -45,8 +45,8 @@ function fresh(ideas: Idea[], req: IdeaRequest): Idea[] {
   return ideas.filter((i) => !taken.some((t) => isSimilar(i.dish_name, t)));
 }
 
-function sample(req: IdeaRequest): IdeaResponse {
-  return { ideas: fresh(SAMPLE_IDEAS[req.course], req).slice(0, 3), source: 'sample' };
+function sample(req: IdeaRequest, notice?: string): IdeaResponse {
+  return { ideas: fresh(SAMPLE_IDEAS[req.course], req).slice(0, 3), source: 'sample', notice };
 }
 
 export async function fetchIdeas(req: IdeaRequest, accessToken: string | null): Promise<IdeaResponse> {
@@ -71,6 +71,8 @@ export async function fetchIdeas(req: IdeaRequest, accessToken: string | null): 
     const ideas = fresh(body.ideas as Idea[], req);
     return ideas.length ? { ideas, source: 'ai' } : sample(req);
   }
+  // Daily AI cap reached: sample ideas with a friendly notice instead of an error.
+  if (body?.mock && typeof body.notice === 'string') return sample(req, body.notice);
   if (!body || res.status === 404 || res.status === 405 || body.mock) return sample(req);
   throw new IdeaError(typeof body.error === 'string' ? body.error : 'Something went wrong. Try again.');
 }

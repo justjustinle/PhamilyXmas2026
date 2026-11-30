@@ -1,7 +1,8 @@
 -- =====================================================================
---  Phamily Christmas Dinner 2026 — Supabase schema
---  Run this whole file once in the Supabase SQL editor (it is safe to
---  re-run: every statement is idempotent).
+--  Phamily Xmas Dinner 2026: Supabase schema
+--  Run this whole file in the Supabase SQL editor. It is safe to re-run:
+--  every statement is idempotent, and it also upgrades a project created
+--  from an older version of this file.
 --
 --  Then set the host PIN (never put it in client code):
 --    select vault.create_secret('your-pin-here', 'host_pin');
@@ -16,7 +17,7 @@
 
 create table if not exists public.event_details (
   id               smallint primary key default 1 check (id = 1),
-  title            text not null default 'Phamily Christmas Dinner 2026'
+  title            text not null default 'Phamily Xmas Dinner 2026'
                      check (char_length(title) between 1 and 80),
   event_date       date not null default date '2026-12-25',
   event_time       text not null default 'TBC' check (char_length(event_time) <= 60),
@@ -40,9 +41,14 @@ create table if not exists public.dishes (
                                      'contains_nuts','contains_alcohol']::text[]),
   notes       text not null default '' check (char_length(notes) <= 140),
   created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
+  updated_at  timestamptz not null default now(),
+  -- Soft delete: set instead of deleting the row, so a host can restore it.
+  deleted_at  timestamptz
 );
 
+-- The guest list. One active entry per guest (see the partial unique
+-- indexes below). status, extra_people and dietary are older columns the
+-- app no longer reads or writes; they keep their defaults.
 create table if not exists public.rsvps (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid not null default auth.uid(),
@@ -52,22 +58,13 @@ create table if not exists public.rsvps (
   dietary       text not null default '' check (char_length(dietary) <= 140),
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
-  constraint rsvps_one_per_guest unique (user_id)
+  deleted_at    timestamptz
 );
 
 -- Anonymous users who unlocked host mode with the PIN.
 create table if not exists public.hosts (
   user_id     uuid primary key,
   created_at  timestamptz not null default now()
-);
-
--- Device-recovery codes. Only a SHA-256 hash of each code is stored.
-create table if not exists public.recovery_codes (
-  id            uuid primary key default gen_random_uuid(),
-  code_hash     text not null unique,
-  user_id       uuid not null,
-  created_at    timestamptz not null default now(),
-  last_used_at  timestamptz
 );
 
 -- Failed PIN attempts, for rate limiting verify_host_pin.
@@ -77,19 +74,124 @@ create table if not exists public.host_pin_attempts (
   attempted_at  timestamptz not null default now()
 );
 
+-- Extra devices that act as an existing guest ("Yes, that's me").
+create table if not exists public.guest_aliases (
+  alias_uid   uuid primary key,
+  owner_uid   uuid not null,
+  created_at  timestamptz not null default now()
+);
+
+-- One row per AI call (/api/recipe and /api/idea), for the per-guest
+-- rate limit and the daily cap. Written only by take_ai_quota().
+create table if not exists public.ai_usage (
+  id          bigserial primary key,
+  user_id     uuid not null,
+  kind        text not null check (kind in ('recipe','idea')),
+  created_at  timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Upgrades for projects created from an older version of this file
+-- ---------------------------------------------------------------------
+
+alter table public.dishes add column if not exists deleted_at timestamptz;
+alter table public.rsvps  add column if not exists deleted_at timestamptz;
+
+-- Device recovery codes and dish requests are gone.
+drop function if exists public.create_recovery_code();
+drop function if exists public.redeem_recovery_code(text);
+drop table if exists public.recovery_codes;
+alter table public.dishes drop column if exists suggestion_id;
+drop table if exists public.dish_suggestions;
+
+-- One active guest-list entry per guest (a removed entry no longer blocks
+-- signing up again). Replaces the old table-wide unique (user_id).
+alter table public.rsvps drop constraint if exists rsvps_one_per_guest;
+
+-- ---------------------------------------------------------------------
+-- Helpers
+-- ---------------------------------------------------------------------
+
+create or replace function public.normalise_name(n text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select lower(regexp_replace(btrim(coalesce(n, '')), '\s+', ' ', 'g'));
+$$;
+
+-- The guest this device acts as (its own uid unless linked).
+create or replace function public.my_owner_uid()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select a.owner_uid from public.guest_aliases a where a.alias_uid = auth.uid()),
+    auth.uid()
+  );
+$$;
+
+-- Is the current user a host? security definer so RLS policies can consult
+-- the hosts table.
+create or replace function public.is_host()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.hosts h where h.user_id in (auth.uid(), public.my_owner_uid())
+  );
+$$;
+
 -- ---------------------------------------------------------------------
 -- Indexes
 -- ---------------------------------------------------------------------
 
+-- Before the unique-name index: give any existing duplicate active names a
+-- suffix, so the index can be created ("Linh", "Linh (2)").
+do $$
+declare
+  r record;
+begin
+  for r in
+    select id, name, row_number() over (
+             partition by public.normalise_name(name) order by created_at, id) as n
+      from public.rsvps
+     where deleted_at is null
+  loop
+    if r.n > 1 then
+      update public.rsvps
+         set name = left(btrim(r.name), 34) || ' (' || r.n || ')'
+       where id = r.id;
+    end if;
+  end loop;
+end;
+$$;
+
+create unique index if not exists rsvps_active_user_uidx
+  on public.rsvps (user_id) where deleted_at is null;
+create unique index if not exists rsvps_active_name_uidx
+  on public.rsvps (public.normalise_name(name)) where deleted_at is null;
+
 create index if not exists dishes_user_id_idx        on public.dishes (user_id);
 create index if not exists dishes_category_idx       on public.dishes (category);
 create index if not exists dishes_created_at_idx     on public.dishes (created_at);
+create index if not exists dishes_deleted_at_idx     on public.dishes (deleted_at) where deleted_at is not null;
 create index if not exists rsvps_created_at_idx      on public.rsvps (created_at);
-create index if not exists recovery_codes_user_idx   on public.recovery_codes (user_id);
+create index if not exists rsvps_deleted_at_idx      on public.rsvps (deleted_at) where deleted_at is not null;
 create index if not exists host_pin_attempts_at_idx  on public.host_pin_attempts (attempted_at);
+create index if not exists guest_aliases_owner_idx   on public.guest_aliases (owner_uid);
+create index if not exists ai_usage_created_at_idx   on public.ai_usage (created_at);
+create index if not exists ai_usage_user_idx         on public.ai_usage (user_id, kind, created_at);
 
 -- ---------------------------------------------------------------------
--- updated_at trigger
+-- Triggers
 -- ---------------------------------------------------------------------
 
 create or replace function public.touch_updated_at()
@@ -115,20 +217,43 @@ drop trigger if exists event_details_touch on public.event_details;
 create trigger event_details_touch before update on public.event_details
   for each row execute function public.touch_updated_at();
 
--- ---------------------------------------------------------------------
--- Helper: is the current user a host?
--- security definer so RLS policies can consult the hosts table.
--- ---------------------------------------------------------------------
-
-create or replace function public.is_host()
-returns boolean
-language sql
-stable
-security definer
+-- Owners and hosts may set deleted_at (RLS decides who can update at all),
+-- but once a row is removed only a host may change it, which includes
+-- clearing deleted_at to restore it. Statements with no signed-in user
+-- (the SQL editor) are allowed.
+create or replace function public.guard_soft_delete()
+returns trigger
+language plpgsql
 set search_path = ''
 as $$
-  select exists (select 1 from public.hosts h where h.user_id = auth.uid());
+begin
+  if old.deleted_at is not null and auth.uid() is not null and not public.is_host() then
+    raise exception 'Only the host can restore removed entries.' using errcode = '42501';
+  end if;
+  return new;
+end;
 $$;
+
+drop trigger if exists dishes_guard_soft_delete on public.dishes;
+create trigger dishes_guard_soft_delete before update on public.dishes
+  for each row execute function public.guard_soft_delete();
+
+drop trigger if exists rsvps_guard_soft_delete on public.rsvps;
+create trigger rsvps_guard_soft_delete before update on public.rsvps
+  for each row execute function public.guard_soft_delete();
+
+-- ---------------------------------------------------------------------
+-- Views the app reads: active (not soft-deleted) rows only.
+-- security_invoker so the caller's RLS applies.
+-- ---------------------------------------------------------------------
+
+drop view if exists public.active_dishes;
+create view public.active_dishes with (security_invoker = true) as
+  select * from public.dishes where deleted_at is null;
+
+drop view if exists public.active_rsvps;
+create view public.active_rsvps with (security_invoker = true) as
+  select * from public.rsvps where deleted_at is null;
 
 -- ---------------------------------------------------------------------
 -- Row Level Security
@@ -138,8 +263,9 @@ alter table public.event_details     enable row level security;
 alter table public.dishes            enable row level security;
 alter table public.rsvps             enable row level security;
 alter table public.hosts             enable row level security;
-alter table public.recovery_codes    enable row level security;
 alter table public.host_pin_attempts enable row level security;
+alter table public.guest_aliases     enable row level security;
+alter table public.ai_usage          enable row level security;
 
 -- event_details: everyone reads, only hosts update.
 drop policy if exists "event readable by all"   on public.event_details;
@@ -150,7 +276,9 @@ create policy "event editable by hosts" on public.event_details
   for update to authenticated
   using (public.is_host()) with check (public.is_host());
 
--- dishes
+-- dishes: everyone reads (removed rows too, so realtime can tell every open
+-- page that a dish was removed); you add your own; owners and hosts update,
+-- which is also how a dish is removed. Nobody hard-deletes.
 drop policy if exists "dishes readable by all"     on public.dishes;
 drop policy if exists "dishes insert own"          on public.dishes;
 drop policy if exists "dishes update own or host"  on public.dishes;
@@ -158,16 +286,14 @@ drop policy if exists "dishes delete own or host"  on public.dishes;
 create policy "dishes readable by all" on public.dishes
   for select to anon, authenticated using (true);
 create policy "dishes insert own" on public.dishes
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated
+  with check (user_id = public.my_owner_uid() and deleted_at is null);
 create policy "dishes update own or host" on public.dishes
   for update to authenticated
-  using (user_id = auth.uid() or public.is_host())
-  with check (user_id = auth.uid() or public.is_host());
-create policy "dishes delete own or host" on public.dishes
-  for delete to authenticated
-  using (user_id = auth.uid() or public.is_host());
+  using (user_id = public.my_owner_uid() or public.is_host())
+  with check (user_id = public.my_owner_uid() or public.is_host());
 
--- rsvps
+-- rsvps: same rules as dishes.
 drop policy if exists "rsvps readable by all"     on public.rsvps;
 drop policy if exists "rsvps insert own"          on public.rsvps;
 drop policy if exists "rsvps update own or host"  on public.rsvps;
@@ -175,39 +301,43 @@ drop policy if exists "rsvps delete own or host"  on public.rsvps;
 create policy "rsvps readable by all" on public.rsvps
   for select to anon, authenticated using (true);
 create policy "rsvps insert own" on public.rsvps
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated
+  with check (user_id = public.my_owner_uid() and deleted_at is null);
 create policy "rsvps update own or host" on public.rsvps
   for update to authenticated
-  using (user_id = auth.uid() or public.is_host())
-  with check (user_id = auth.uid() or public.is_host());
-create policy "rsvps delete own or host" on public.rsvps
-  for delete to authenticated
-  using (user_id = auth.uid() or public.is_host());
+  using (user_id = public.my_owner_uid() or public.is_host())
+  with check (user_id = public.my_owner_uid() or public.is_host());
 
 -- hosts: you can see (and drop) only your own host row. Rows are only
 -- ever created by verify_host_pin().
 drop policy if exists "hosts see self"   on public.hosts;
 drop policy if exists "hosts leave self" on public.hosts;
 create policy "hosts see self" on public.hosts
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id in (auth.uid(), public.my_owner_uid()));
 create policy "hosts leave self" on public.hosts
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (user_id in (auth.uid(), public.my_owner_uid()));
 
--- recovery_codes and host_pin_attempts: no policies = no direct access.
--- They are only touched by the security-definer functions below.
+-- host_pin_attempts, guest_aliases and ai_usage: no policies = no direct
+-- access. Only the security-definer functions below touch them.
 
 -- ---------------------------------------------------------------------
 -- Grants (explicit, so the schema works even if default grants change)
 -- ---------------------------------------------------------------------
 
 revoke all on public.event_details, public.dishes, public.rsvps, public.hosts,
-              public.recovery_codes, public.host_pin_attempts
+              public.host_pin_attempts, public.guest_aliases, public.ai_usage,
+              public.active_dishes, public.active_rsvps
   from anon, authenticated;
 
-grant select on public.event_details, public.dishes, public.rsvps to anon, authenticated;
-grant insert, update, delete on public.dishes, public.rsvps to authenticated;
+grant select on public.event_details, public.dishes, public.rsvps,
+                public.active_dishes, public.active_rsvps
+  to anon, authenticated;
+grant insert, update on public.dishes, public.rsvps to authenticated;
 grant update on public.event_details to authenticated;
 grant select, delete on public.hosts to authenticated;
+
+alter table public.dishes alter column user_id set default public.my_owner_uid();
+alter table public.rsvps  alter column user_id set default public.my_owner_uid();
 
 -- ---------------------------------------------------------------------
 -- RPC: verify_host_pin(pin)
@@ -258,235 +388,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- RPC: create_recovery_code()
--- Returns a fresh random code for the caller and stores only its hash.
+-- Guests on more than one device
 -- ---------------------------------------------------------------------
-
-create or replace function public.create_recovery_code()
-returns text
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  uid  uuid := auth.uid();
-  code text;
-begin
-  if uid is null then
-    raise exception 'Not signed in' using errcode = '28000';
-  end if;
-
-  -- 2 x gen_random_uuid() = 244 random bits from the server's CSPRNG.
-  code := replace(gen_random_uuid()::text, '-', '')
-       || replace(gen_random_uuid()::text, '-', '');
-
-  insert into public.recovery_codes (code_hash, user_id)
-  values (encode(sha256(convert_to(code, 'UTF8')), 'hex'), uid);
-
-  return code;
-end;
-$$;
-
--- ---------------------------------------------------------------------
--- RPC: redeem_recovery_code(code)
--- Moves every dish, the RSVP, the host flag and the recovery codes from
--- the identity that created the code to the caller's auth.uid().
--- Returns { ok, name } where name is the guest's last-used name.
--- ---------------------------------------------------------------------
-
-create or replace function public.redeem_recovery_code(code text)
-returns jsonb
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  new_uid  uuid := auth.uid();
-  old_uid  uuid;
-  hashed   text;
-  guest    text;
-begin
-  if new_uid is null then
-    raise exception 'Not signed in' using errcode = '28000';
-  end if;
-
-  hashed := encode(sha256(convert_to(coalesce(btrim(code), ''), 'UTF8')), 'hex');
-
-  select rc.user_id into old_uid
-    from public.recovery_codes rc
-   where rc.code_hash = hashed
-   for update;
-
-  if old_uid is null then
-    raise exception 'That edit link is not valid.' using errcode = 'P0001';
-  end if;
-
-  if old_uid <> new_uid then
-    -- One RSVP per identity: the recovered RSVP wins over one made on
-    -- this device in the meantime.
-    if exists (select 1 from public.rsvps r where r.user_id = old_uid) then
-      delete from public.rsvps r where r.user_id = new_uid;
-    end if;
-
-    update public.dishes         set user_id = new_uid where user_id = old_uid;
-    update public.rsvps          set user_id = new_uid where user_id = old_uid;
-    update public.recovery_codes set user_id = new_uid where user_id = old_uid;
-
-    if exists (select 1 from public.hosts h where h.user_id = old_uid) then
-      insert into public.hosts (user_id) values (new_uid) on conflict do nothing;
-      delete from public.hosts h where h.user_id = old_uid;
-    end if;
-  end if;
-
-  update public.recovery_codes set last_used_at = now() where code_hash = hashed;
-
-  select coalesce(
-           (select r.name from public.rsvps r where r.user_id = new_uid),
-           (select d.guest_name from public.dishes d where d.user_id = new_uid
-             order by d.created_at desc limit 1))
-    into guest;
-
-  return jsonb_build_object('ok', true, 'name', guest);
-end;
-$$;
-
-revoke all on function public.verify_host_pin(text)      from public, anon;
-revoke all on function public.create_recovery_code()      from public, anon;
-revoke all on function public.redeem_recovery_code(text)  from public, anon;
-grant execute on function public.verify_host_pin(text)     to authenticated;
-grant execute on function public.create_recovery_code()     to authenticated;
-grant execute on function public.redeem_recovery_code(text) to authenticated;
-revoke all on function public.is_host()                    from public, anon;
-grant execute on function public.is_host()                  to authenticated;
-
--- ---------------------------------------------------------------------
--- Realtime: broadcast row changes on these tables
--- ---------------------------------------------------------------------
-
-do $$
-declare
-  t text;
-begin
-  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    create publication supabase_realtime;
-  end if;
-  foreach t in array array['event_details', 'dishes', 'rsvps'] loop
-    if not exists (
-      select 1 from pg_publication_tables
-       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
-    ) then
-      execute format('alter publication supabase_realtime add table public.%I', t);
-    end if;
-  end loop;
-end;
-$$;
-
--- ---------------------------------------------------------------------
--- Dish suggestions ("Need an idea?")
--- ---------------------------------------------------------------------
-
-create table if not exists public.dish_suggestions (
-  id            uuid primary key default gen_random_uuid(),
-  user_id       uuid not null default auth.uid(),
-  suggested_by  text not null check (char_length(btrim(suggested_by)) between 1 and 40),
-  dish_name     text not null check (char_length(btrim(dish_name)) between 1 and 60),
-  category      text not null
-                  check (category in ('starters','mains','sides','desserts','drinks')),
-  tags          text[] not null default '{}'
-                  check (tags <@ array['vegetarian','vegan','gluten_free','dairy_free',
-                                       'contains_nuts','contains_alcohol']::text[]),
-  note          text not null default '' check (char_length(note) <= 140),
-  created_at    timestamptz not null default now()
-);
-create index if not exists dish_suggestions_created_at_idx on public.dish_suggestions (created_at);
-
--- A dish claimed from a suggestion points back at it; the suggestion then
--- shows as taken. Deleting the dish frees the suggestion again.
-alter table public.dishes
-  add column if not exists suggestion_id uuid references public.dish_suggestions(id) on delete set null;
-create index if not exists dishes_suggestion_id_idx on public.dishes (suggestion_id);
-
-alter table public.dish_suggestions enable row level security;
-drop policy if exists "suggestions readable by all"    on public.dish_suggestions;
-drop policy if exists "suggestions insert own"         on public.dish_suggestions;
-drop policy if exists "suggestions update own or host" on public.dish_suggestions;
-drop policy if exists "suggestions delete own or host" on public.dish_suggestions;
-create policy "suggestions readable by all" on public.dish_suggestions
-  for select to anon, authenticated using (true);
-create policy "suggestions insert own" on public.dish_suggestions
-  for insert to authenticated with check (user_id = auth.uid());
-create policy "suggestions update own or host" on public.dish_suggestions
-  for update to authenticated
-  using (user_id = auth.uid() or public.is_host())
-  with check (user_id = auth.uid() or public.is_host());
-create policy "suggestions delete own or host" on public.dish_suggestions
-  for delete to authenticated
-  using (user_id = auth.uid() or public.is_host());
-
-revoke all on public.dish_suggestions from anon, authenticated;
-grant select on public.dish_suggestions to anon, authenticated;
-grant insert, update, delete on public.dish_suggestions to authenticated;
-
-do $$
-begin
-  if not exists (
-    select 1 from pg_publication_tables
-     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'dish_suggestions'
-  ) then
-    alter publication supabase_realtime add table public.dish_suggestions;
-  end if;
-end;
-$$;
-
--- ---------------------------------------------------------------------
--- Shared guest profiles across devices (same name = same guest)
--- ---------------------------------------------------------------------
-
-create table if not exists public.guest_aliases (
-  alias_uid   uuid primary key,
-  owner_uid   uuid not null,
-  created_at  timestamptz not null default now()
-);
-create index if not exists guest_aliases_owner_idx on public.guest_aliases (owner_uid);
-alter table public.guest_aliases enable row level security;
-revoke all on public.guest_aliases from anon, authenticated;
-
--- The guest this device acts as (its own uid unless linked).
-create or replace function public.my_owner_uid()
-returns uuid
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce(
-    (select a.owner_uid from public.guest_aliases a where a.alias_uid = auth.uid()),
-    auth.uid()
-  );
-$$;
-
-create or replace function public.is_host()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.hosts h where h.user_id in (auth.uid(), public.my_owner_uid())
-  );
-$$;
-
-create or replace function public.normalise_name(n text)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  select lower(regexp_replace(btrim(coalesce(n, '')), '\s+', ' ', 'g'));
-$$;
 
 -- Point this device at `target`. With do_merge, everything the device's
 -- current guest owns moves to `target` first (same person, second device).
@@ -509,16 +412,12 @@ begin
   end if;
 
   if do_merge then
-    -- The target's guest-list entry wins over the current one.
-    if exists (select 1 from public.rsvps r where r.user_id = target) then
-      delete from public.rsvps r where r.user_id = cur;
-    else
-      update public.rsvps set user_id = target where user_id = cur;
-    end if;
-    update public.dishes           set user_id = target where user_id = cur;
-    update public.dish_suggestions set user_id = target where user_id = cur;
-    update public.recovery_codes   set user_id = target where user_id = cur;
-    update public.guest_aliases    set owner_uid = target where owner_uid = cur;
+    -- The target's guest-list entry wins; the current one is removed.
+    update public.rsvps set deleted_at = now()
+     where user_id = cur and deleted_at is null;
+    update public.dishes set user_id = target
+     where user_id = cur and deleted_at is null;
+    update public.guest_aliases set owner_uid = target where owner_uid = cur;
     if cur <> me then
       insert into public.guest_aliases (alias_uid, owner_uid) values (cur, target)
       on conflict (alias_uid) do update set owner_uid = excluded.owner_uid;
@@ -537,9 +436,10 @@ begin
 end;
 $$;
 
--- "I'm Justin": if a guest called that is already on the list, this device
--- becomes them. The earliest entry with that name is the canonical guest,
--- so duplicates collapse into it and two devices never swap back and forth.
+-- Called only after the person confirms "Yes, that's me" for the guest
+-- with this name. This device then acts as that guest. If the device had
+-- no guest-list entry of its own, its dishes come along (same person);
+-- otherwise it just switches. Returns the guest id this device now uses.
 create or replace function public.join_as_guest(guest_name text)
 returns uuid
 language plpgsql
@@ -548,64 +448,76 @@ security definer
 set search_path = ''
 as $$
 declare
-  n        text := public.normalise_name(guest_name);
-  cur      uuid := public.my_owner_uid();
-  target   uuid;
-  cur_name text;
+  n      text := public.normalise_name(guest_name);
+  cur    uuid := public.my_owner_uid();
+  target uuid;
 begin
   if auth.uid() is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  if n = '' then
-    return cur;
-  end if;
 
   select r.user_id into target
     from public.rsvps r
-   where public.normalise_name(r.name) = n
-   order by r.created_at, r.id
-   limit 1;
+   where r.deleted_at is null and public.normalise_name(r.name) = n;
 
-  if target is null or target = cur then
+  if target is null then
+    raise exception 'Nobody called that is on the guest list.' using errcode = 'P0001';
+  end if;
+  if target = cur then
     return cur;
   end if;
 
-  select r.name into cur_name from public.rsvps r where r.user_id = cur;
-  -- Same person (no entry yet, or an entry with the same name): merge.
-  -- Different person on this phone: just switch, leave their entries alone.
-  perform public._link_device(target, cur_name is null or public.normalise_name(cur_name) = n);
+  perform public._link_device(
+    target,
+    not exists (select 1 from public.rsvps r where r.user_id = cur and r.deleted_at is null)
+  );
   return target;
 end;
 $$;
 
--- Recovery links now link the device instead of moving rows.
-create or replace function public.redeem_recovery_code(code text)
-returns jsonb
+-- Host only: two guest-list entries are the same person. Moves the
+-- dishes of `from_guest` to `into_guest`, points its devices at
+-- `into_guest` and removes the `from_guest` entry (restorable).
+create or replace function public.merge_guests(from_guest uuid, into_guest uuid)
+returns void
 language plpgsql
 volatile
 security definer
 set search_path = ''
 as $$
-declare
-  target uuid;
-  hashed text := encode(sha256(convert_to(coalesce(btrim(code), ''), 'UTF8')), 'hex');
-  guest  text;
 begin
-  if auth.uid() is null then
-    raise exception 'Not signed in' using errcode = '28000';
+  if not public.is_host() then
+    raise exception 'Only the host can merge guests.' using errcode = '42501';
   end if;
-  select rc.user_id into target from public.recovery_codes rc where rc.code_hash = hashed;
-  if target is null then
-    raise exception 'That edit link is not valid.' using errcode = 'P0001';
+  if from_guest is null or into_guest is null or from_guest = into_guest then
+    raise exception 'Pick two different guests.' using errcode = 'P0001';
   end if;
-  perform public._link_device(target, true);
-  update public.recovery_codes set last_used_at = now() where code_hash = hashed;
-  select r.name into guest from public.rsvps r where r.user_id = target;
-  return jsonb_build_object('ok', true, 'name', guest);
+  if not exists (select 1 from public.rsvps r where r.user_id = into_guest and r.deleted_at is null) then
+    raise exception 'That guest is not on the list.' using errcode = 'P0001';
+  end if;
+
+  update public.dishes set user_id = into_guest where user_id = from_guest;
+  update public.rsvps set deleted_at = now()
+   where user_id = from_guest and deleted_at is null;
+  update public.guest_aliases set owner_uid = into_guest where owner_uid = from_guest;
+  insert into public.guest_aliases (alias_uid, owner_uid) values (from_guest, into_guest)
+  on conflict (alias_uid) do update set owner_uid = excluded.owner_uid;
+  if exists (select 1 from public.hosts h where h.user_id = from_guest) then
+    insert into public.hosts (user_id) values (into_guest) on conflict do nothing;
+  end if;
 end;
 $$;
 
-create or replace function public.create_recovery_code()
+-- ---------------------------------------------------------------------
+-- RPC: take_ai_quota(kind, per_user_limit, window_minutes, daily_cap)
+-- Called by /api/recipe and /api/idea with the guest's session before each
+-- AI call. Returns 'ok' (and records the call), 'user_limit' or
+-- 'daily_cap'. The limits come from the server code; they are clamped
+-- here so a caller can't raise them.
+-- ---------------------------------------------------------------------
+
+create or replace function public.take_ai_quota(
+  kind text, per_user_limit int, window_minutes int, daily_cap int)
 returns text
 language plpgsql
 volatile
@@ -613,82 +525,86 @@ security definer
 set search_path = ''
 as $$
 declare
-  code text;
+  uid uuid := public.my_owner_uid();
+  day_start timestamptz := date_trunc('day', now() at time zone 'utc') at time zone 'utc';
 begin
   if auth.uid() is null then
     raise exception 'Not signed in' using errcode = '28000';
   end if;
-  code := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
-  insert into public.recovery_codes (code_hash, user_id)
-  values (encode(sha256(convert_to(code, 'UTF8')), 'hex'), public.my_owner_uid());
-  return code;
+  if kind not in ('recipe', 'idea') then
+    raise exception 'Unknown AI call' using errcode = 'P0001';
+  end if;
+  per_user_limit := least(greatest(coalesce(per_user_limit, 0), 0), 50);
+  window_minutes := least(greatest(coalesce(window_minutes, 1), 1), 1440);
+  daily_cap      := least(greatest(coalesce(daily_cap, 0), 0), 1000);
+
+  -- One caller at a time, so two requests can't both take the last slot.
+  perform pg_advisory_xact_lock(hashtext('public.ai_usage'));
+
+  if (select count(*) from public.ai_usage u where u.created_at >= day_start) >= daily_cap then
+    return 'daily_cap';
+  end if;
+  if (select count(*) from public.ai_usage u
+       where u.user_id = uid and u.kind = take_ai_quota.kind
+         and u.created_at > now() - make_interval(mins => window_minutes)) >= per_user_limit then
+    return 'user_limit';
+  end if;
+
+  insert into public.ai_usage (user_id, kind) values (uid, take_ai_quota.kind);
+  delete from public.ai_usage u where u.created_at < now() - interval '3 days';
+  return 'ok';
 end;
 $$;
 
--- Ownership policies now use the linked guest.
-alter table public.dishes           alter column user_id set default public.my_owner_uid();
-alter table public.rsvps            alter column user_id set default public.my_owner_uid();
-alter table public.dish_suggestions alter column user_id set default public.my_owner_uid();
+-- ---------------------------------------------------------------------
+-- Function grants
+-- ---------------------------------------------------------------------
 
-drop policy if exists "dishes insert own"          on public.dishes;
-drop policy if exists "dishes update own or host"  on public.dishes;
-drop policy if exists "dishes delete own or host"  on public.dishes;
-create policy "dishes insert own" on public.dishes
-  for insert to authenticated with check (user_id = public.my_owner_uid());
-create policy "dishes update own or host" on public.dishes
-  for update to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host())
-  with check (user_id = public.my_owner_uid() or public.is_host());
-create policy "dishes delete own or host" on public.dishes
-  for delete to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host());
+revoke all on function public.verify_host_pin(text)               from public, anon;
+revoke all on function public.is_host()                           from public, anon;
+revoke all on function public.my_owner_uid()                      from public, anon;
+revoke all on function public._link_device(uuid, boolean)         from public, anon, authenticated;
+revoke all on function public.join_as_guest(text)                 from public, anon;
+revoke all on function public.merge_guests(uuid, uuid)            from public, anon;
+revoke all on function public.take_ai_quota(text, int, int, int)  from public, anon;
+grant execute on function public.verify_host_pin(text)              to authenticated;
+grant execute on function public.is_host()                          to authenticated;
+grant execute on function public.my_owner_uid()                     to authenticated;
+grant execute on function public.join_as_guest(text)                to authenticated;
+grant execute on function public.merge_guests(uuid, uuid)           to authenticated;
+grant execute on function public.take_ai_quota(text, int, int, int) to authenticated;
+grant execute on function public.normalise_name(text)               to anon, authenticated;
 
-drop policy if exists "rsvps insert own"          on public.rsvps;
-drop policy if exists "rsvps update own or host"  on public.rsvps;
-drop policy if exists "rsvps delete own or host"  on public.rsvps;
-create policy "rsvps insert own" on public.rsvps
-  for insert to authenticated with check (user_id = public.my_owner_uid());
-create policy "rsvps update own or host" on public.rsvps
-  for update to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host())
-  with check (user_id = public.my_owner_uid() or public.is_host());
-create policy "rsvps delete own or host" on public.rsvps
-  for delete to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host());
+-- ---------------------------------------------------------------------
+-- Realtime: broadcast row changes on these tables. A soft delete arrives
+-- as an UPDATE with deleted_at set.
+-- ---------------------------------------------------------------------
 
-drop policy if exists "suggestions insert own"         on public.dish_suggestions;
-drop policy if exists "suggestions update own or host" on public.dish_suggestions;
-drop policy if exists "suggestions delete own or host" on public.dish_suggestions;
-create policy "suggestions insert own" on public.dish_suggestions
-  for insert to authenticated with check (user_id = public.my_owner_uid());
-create policy "suggestions update own or host" on public.dish_suggestions
-  for update to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host())
-  with check (user_id = public.my_owner_uid() or public.is_host());
-create policy "suggestions delete own or host" on public.dish_suggestions
-  for delete to authenticated
-  using (user_id = public.my_owner_uid() or public.is_host());
-
-revoke all on function public.my_owner_uid()              from public, anon;
-revoke all on function public._link_device(uuid, boolean) from public, anon, authenticated;
-revoke all on function public.join_as_guest(text)         from public, anon;
-revoke all on function public.redeem_recovery_code(text)  from public, anon;
-revoke all on function public.create_recovery_code()      from public, anon;
-grant execute on function public.my_owner_uid()         to authenticated;
-grant execute on function public.join_as_guest(text)    to authenticated;
-grant execute on function public.redeem_recovery_code(text) to authenticated;
-grant execute on function public.create_recovery_code() to authenticated;
-grant execute on function public.normalise_name(text)   to anon, authenticated;
-
-drop policy if exists "hosts see self"   on public.hosts;
-drop policy if exists "hosts leave self" on public.hosts;
-create policy "hosts see self" on public.hosts
-  for select to authenticated using (user_id in (auth.uid(), public.my_owner_uid()));
-create policy "hosts leave self" on public.hosts
-  for delete to authenticated using (user_id in (auth.uid(), public.my_owner_uid()));
+do $$
+declare
+  t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array['event_details', 'dishes', 'rsvps'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end;
+$$;
 
 -- ---------------------------------------------------------------------
 -- Seed the single event row
 -- ---------------------------------------------------------------------
 
 insert into public.event_details (id) values (1) on conflict (id) do nothing;
+
+-- The event is now called "Phamily Xmas Dinner" (only if the host hasn't renamed it).
+alter table public.event_details alter column title set default 'Phamily Xmas Dinner 2026';
+update public.event_details set title = 'Phamily Xmas Dinner 2026'
+ where id = 1 and title = 'Phamily Christmas Dinner 2026';

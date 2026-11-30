@@ -114,7 +114,6 @@ export const LIMITS = {
   name: 40,
   dish: 60,
   notes: 140,
-  dietary: 140,
   title: 80,
   time: 60,
   venue: 120,
@@ -130,7 +129,7 @@ export const DEFAULT_TARGETS: Record<CategoryId, number> = {
 
 export const DEFAULT_EVENT: EventDetails = {
   id: 1,
-  title: 'Phamily Christmas Dinner 2026',
+  title: 'Phamily Xmas Dinner 2026',
   event_date: '2026-12-25',
   event_time: 'TBC',
   venue: 'TBC',

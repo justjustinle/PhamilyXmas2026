@@ -4,7 +4,7 @@ export type IdeaCourse = 'mains' | 'sides' | 'desserts' | 'drinks';
 
 export interface IdeaRequest {
   course: IdeaCourse;
-  /** Dishes already claimed or requested, so ideas don't duplicate them. */
+  /** Dishes already claimed, so ideas don't duplicate them. */
   existing: { dish: string; course: string }[];
   /** Ideas already shown this session ("More ideas"). */
   avoid: string[];
@@ -18,6 +18,8 @@ export interface Idea {
 export interface IdeaResponse {
   ideas: Idea[];
   source: 'ai' | 'sample';
+  /** Shown with sample ideas when the daily AI cap is reached. */
+  notice?: string;
 }
 
 export const IDEA_COURSES: IdeaCourse[] = ['mains', 'sides', 'desserts', 'drinks'];

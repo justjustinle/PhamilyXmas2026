@@ -2,8 +2,8 @@
  * POST /api/recipe — AI Potluck Recipe & Scaling Assistant.
  *
  * Runs on Vercel as a serverless function so ANTHROPIC_API_KEY stays on the
- * server. Returns 503 { mock: true } when no key is configured; the browser
- * then falls back to its built-in sample recipes.
+ * server. Returns 503 { mock: true } when no key is configured or the daily
+ * AI cap is used up; the browser then falls back to its built-in sample recipes.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -14,9 +14,7 @@ import {
   type RecipeRequest,
   type RecipeResponse,
 } from '../src/lib/recipeTypes.js'; // .js: Vercel runs this as native ESM
-import { MODEL, callerId, fallbackParams, json, rateLimited } from './_lib/guard.js';
-
-
+import { MAX_TOKENS, MODEL, fallbackParams, guardAiCall, json } from './_lib/guard.js';
 const SYSTEM_PROMPT = `You are a warm, practical Christmas potluck chef helping a family member cook one dish for a shared Christmas Day table. You write recipes that work at home, in ordinary kitchens, for a crowd.
 
 Scale the recipe to the requested headcount and portion style:
@@ -52,15 +50,9 @@ function userPrompt(r: RecipeRequest): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json({ mock: true, error: 'AI is not configured on this site.' }, 503);
-  }
-
-  const caller = await callerId(request);
-  if (!caller) return json({ error: 'Please reload the page and try again.' }, 401);
-  if (rateLimited(caller)) {
-    return json({ error: 'Lots of recipes requested! Give it a few minutes and try again.' }, 429);
-  }
+  // Session check, per-guest limit and the daily cap (shared with /api/idea).
+  const blocked = await guardAiCall(request, 'recipe');
+  if (blocked) return blocked;
 
   const input = normaliseRequest(await request.json().catch(() => null));
   if (!input) return json({ error: 'Tell me which dish you want to make.' }, 400);
@@ -70,7 +62,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const response = await client.beta.messages.create({
       model: MODEL,
-      max_tokens: 8000,
+      max_tokens: MAX_TOKENS.recipe,
       ...fallbackParams(),
       system: SYSTEM_PROMPT,
       // A recipe is not a hard reasoning task: low effort keeps it quick.

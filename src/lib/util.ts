@@ -37,10 +37,6 @@ export const store = {
 
 export const KEYS = {
   name: 'phamily.name',
-  recoveryCode: 'phamily.recoveryCode',
-  recoveryDismissed: 'phamily.recoveryPromptSeen',
-  /** Set when a guest removes themselves, so we don't re-add them automatically. */
-  notComing: 'phamily.notComing',
   theme: 'phamily.theme',
 };
 
@@ -84,9 +80,15 @@ export function targetsOf(event: EventDetails): Record<CategoryId, number> {
   return { ...DEFAULT_TARGETS, ...(event.category_targets ?? {}) };
 }
 
-/** Everyone who signed up is coming (rows marked 'no' are legacy and ignored). */
-export function guestsComing(rsvps: Rsvp[]): Rsvp[] {
-  return rsvps.filter((r) => r.status !== 'no');
+/** Case- and space-insensitive name, matching the database's normalise_name(). */
+export function normName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** The guest on the list with this name, if any. */
+export function guestNamed(rsvps: Rsvp[], name: string): Rsvp | undefined {
+  const n = normName(name);
+  return n ? rsvps.find((r) => normName(r.name) === n) : undefined;
 }
 
 /** Dishes still needed to hit every course target. */
@@ -128,10 +130,6 @@ export function whatsappLink(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-export function editLink(code: string): string {
-  return `${pageUrl()}#recover=${code}`;
-}
-
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -166,7 +164,7 @@ export function inviteMessage(event: EventDetails): string {
 export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp[]): string {
   const targets = targetsOf(event);
   const counts = categoryCounts(dishes);
-  const guests = guestsComing(rsvps);
+  const guests = rsvps;
   const lines: string[] = [];
   lines.push(`🎄 *${event.title}*`);
   lines.push(`📅 ${formatEventDate(event.event_date)} · 🕰️ ${event.event_time || 'TBC'}`);
@@ -206,7 +204,9 @@ export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp
 export function friendlyError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
   if (msg === 'NOT_ALLOWED' || /row-level security|permission denied/i.test(msg))
-    return "You can only change your own entries. If this is yours, use your edit link.";
+    return 'You can only change your own entries.';
+  if (msg === 'NAME_TAKEN')
+    return "Someone with that name is already on the guest list. Add something to tell you apart, like \"Linh (Hai's side)\".";
   if (/fetch|network|Failed to|Load failed|timeout/i.test(msg))
     return "Couldn't reach the server. Check your connection and try again.";
   if (msg) return msg;

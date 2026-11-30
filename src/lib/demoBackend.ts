@@ -5,15 +5,17 @@ import { store, uuid } from './util';
 /**
  * Demo Mode: everything lives in localStorage, so the app works with no
  * Supabase project. Other tabs in the same browser update live via the
- * `storage` event, and ownership rules mirror the real RLS policies.
+ * `storage` event, and the rules mirror the real database: owners and hosts
+ * can remove (soft delete), only hosts can restore, one active guest per name.
  */
 
-const DATA_KEY = 'phamily.demo.data.v7';
+const DATA_KEY = 'phamily.demo.data.v8';
 const UID_KEY = 'phamily.demo.uid';
 
 interface DemoData extends Snapshot {
   hosts: string[];
-  codes: Record<string, string>; // code hash -> user id
+  /** Devices that act as another guest: device id -> guest id. */
+  aliases: Record<string, string>;
 }
 
 export const SAMPLE_PREFIX = 'sample-';
@@ -38,25 +40,17 @@ function seed(): DemoData {
     category,
     tags,
     notes,
-    suggestion_id: null,
     created_at: iso(600 - n * 30),
     updated_at: iso(600 - n * 30),
+    deleted_at: null,
   });
-  const rsvp = (
-    n: number,
-    name: string,
-    status: Rsvp['status'],
-    extra_people: number,
-    dietary = '',
-  ): Rsvp => ({
+  const rsvp = (n: number, name: string): Rsvp => ({
     id: `${SAMPLE_PREFIX}rsvp-${n}`,
     user_id: `${SAMPLE_PREFIX}${name.toLowerCase().replace(/\W+/g, '-')}`,
     name,
-    status,
-    extra_people,
-    dietary,
     created_at: iso(700 - n * 30),
     updated_at: iso(700 - n * 30),
+    deleted_at: null,
   });
   return {
     event: { ...DEFAULT_EVENT, updated_at: iso(800) },
@@ -68,16 +62,15 @@ function seed(): DemoData {
       dish(5, 'Kevin', 'Mulled wine', 'drinks', ['vegan', 'vegetarian', 'contains_alcohol'], 'Bringing a flask of a non-alcoholic one too'),
     ],
     rsvps: [
-      rsvp(1, 'Auntie Mai', 'coming', 0),
-      rsvp(2, 'Uncle Tuan', 'coming', 0),
-      rsvp(3, 'Grandma Hoa', 'coming', 0),
-      rsvp(4, 'Linh', 'coming', 0),
-      rsvp(5, 'Kevin', 'coming', 0),
-      rsvp(6, 'Cousin Bao', 'coming', 0),
+      rsvp(1, 'Auntie Mai'),
+      rsvp(2, 'Uncle Tuan'),
+      rsvp(3, 'Grandma Hoa'),
+      rsvp(4, 'Linh'),
+      rsvp(5, 'Kevin'),
+      rsvp(6, 'Cousin Bao'),
     ],
-    suggestions: [],
     hosts: [],
-    codes: {},
+    aliases: {},
   };
 }
 
@@ -102,29 +95,31 @@ function save(d: DemoData) {
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-async function hash(code: string): Promise<string> {
-  try {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-    return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-  } catch {
-    return `plain:${code}`; // crypto.subtle needs HTTPS; fine for a local demo
-  }
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const active = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
+
+/** Mirrors the database's unique index on active guest names. */
+function assertNameFree(d: DemoData, name: string, exceptId?: string) {
+  if (active(d.rsvps).some((r) => r.id !== exceptId && norm(r.name) === norm(name))) throw new Error('NAME_TAKEN');
 }
 
 export function createDemoBackend(): Backend {
-  let uid = store.get(UID_KEY) ?? '';
-  if (!uid) {
-    uid = uuid();
-    store.set(UID_KEY, uid);
+  // The device id is fixed; it may act as another guest after "Yes, that's me".
+  let device = store.get(UID_KEY) ?? '';
+  if (!device) {
+    device = uuid();
+    store.set(UID_KEY, device);
   }
-
-  const canEdit = (d: DemoData, ownerId: string) => ownerId === uid || d.hosts.includes(uid);
+  const me = (d = load()) => d.aliases?.[device] ?? device;
+  const isHost = (d: DemoData) => d.hosts.includes(device) || d.hosts.includes(me(d));
+  const canEdit = (d: DemoData, ownerId: string) => ownerId === me(d) || isHost(d);
+  const stamp = () => new Date().toISOString();
 
   return {
     mode: 'demo',
 
     async init() {
-      return uid;
+      return me();
     },
 
     async accessToken() {
@@ -133,11 +128,11 @@ export function createDemoBackend(): Backend {
 
     async fetchAll() {
       const d = load();
-      return clone({ event: d.event, dishes: d.dishes, rsvps: d.rsvps, suggestions: d.suggestions ?? [] });
+      return clone({ event: d.event, dishes: active(d.dishes), rsvps: active(d.rsvps) });
     },
 
     async fetchIsHost() {
-      return load().hosts.includes(uid);
+      return isHost(load());
     },
 
     subscribe(_onChange, onResync, onConnection) {
@@ -154,151 +149,156 @@ export function createDemoBackend(): Backend {
       const d = load();
       const existing = d.dishes.find((x) => x.id === dish.id);
       if (isNew) {
-        if (dish.user_id !== uid) throw new Error('NOT_ALLOWED');
-        d.dishes.push(dish);
+        if (dish.user_id !== me(d)) throw new Error('NOT_ALLOWED');
+        d.dishes.push({ ...dish, deleted_at: null });
       } else {
         if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
-        Object.assign(existing, { ...dish, user_id: existing.user_id, updated_at: new Date().toISOString() });
+        if (existing.deleted_at && !isHost(d)) throw new Error('NOT_ALLOWED');
+        Object.assign(existing, { ...dish, user_id: existing.user_id, deleted_at: existing.deleted_at, updated_at: stamp() });
       }
       save(d);
     },
 
-    async deleteDish(id) {
+    async removeDish(id, at) {
       await wait();
       const d = load();
       const existing = d.dishes.find((x) => x.id === id);
       if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
-      d.dishes = d.dishes.filter((x) => x.id !== id);
+      if (existing.deleted_at && !isHost(d)) throw new Error('NOT_ALLOWED');
+      existing.deleted_at = at;
       save(d);
     },
 
     async saveRsvp(r, isNew) {
       await wait();
       const d = load();
-      const mineAlready = d.rsvps.find((x) => x.user_id === r.user_id);
+      const mineAlready = active(d.rsvps).find((x) => x.user_id === r.user_id);
       if (isNew && !mineAlready) {
-        if (r.user_id !== uid) throw new Error('NOT_ALLOWED');
-        d.rsvps.push(r);
+        if (r.user_id !== me(d)) throw new Error('NOT_ALLOWED');
+        assertNameFree(d, r.name);
+        d.rsvps.push({ ...r, deleted_at: null });
       } else {
         const existing = isNew ? mineAlready : d.rsvps.find((x) => x.id === r.id);
         if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
-        Object.assign(existing, {
-          name: r.name,
-          status: r.status,
-          extra_people: r.extra_people,
-          dietary: r.dietary,
-          updated_at: new Date().toISOString(),
-        });
+        if (existing.deleted_at && !isHost(d)) throw new Error('NOT_ALLOWED');
+        assertNameFree(d, r.name, existing.id);
+        Object.assign(existing, { name: r.name, updated_at: stamp() });
       }
       save(d);
     },
 
-    async saveSuggestion(s) {
-      await wait();
-      const d = load();
-      if (s.user_id !== uid) throw new Error('NOT_ALLOWED');
-      d.suggestions = [...(d.suggestions ?? []), s];
-      save(d);
-    },
-
-    async deleteSuggestion(id) {
-      await wait();
-      const d = load();
-      const existing = (d.suggestions ?? []).find((x) => x.id === id);
-      if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
-      d.suggestions = d.suggestions.filter((x) => x.id !== id);
-      // Mirror "on delete set null"
-      for (const x of d.dishes) if (x.suggestion_id === id) x.suggestion_id = null;
-      save(d);
-    },
-
-    async deleteRsvp(id) {
+    async removeRsvp(id, at) {
       await wait();
       const d = load();
       const existing = d.rsvps.find((x) => x.id === id);
       if (!existing || !canEdit(d, existing.user_id)) throw new Error('NOT_ALLOWED');
-      d.rsvps = d.rsvps.filter((x) => x.id !== id);
+      if (existing.deleted_at && !isHost(d)) throw new Error('NOT_ALLOWED');
+      existing.deleted_at = at;
+      save(d);
+    },
+
+    async leave(at) {
+      await wait();
+      const d = load();
+      const uid = me(d);
+      for (const x of d.dishes) if (x.user_id === uid && !x.deleted_at) x.deleted_at = at;
+      for (const x of d.rsvps) if (x.user_id === uid && !x.deleted_at) x.deleted_at = at;
       save(d);
     },
 
     async updateEvent(patch) {
       await wait();
       const d = load();
-      if (!d.hosts.includes(uid)) throw new Error('NOT_ALLOWED');
-      d.event = { ...d.event, ...patch, updated_at: new Date().toISOString() } as EventDetails;
+      if (!isHost(d)) throw new Error('NOT_ALLOWED');
+      d.event = { ...d.event, ...patch, updated_at: stamp() } as EventDetails;
       save(d);
     },
 
     async verifyHostPin(pin) {
       await wait(400);
-      // Demo Mode has no server, so there is no real PIN: any 4–8 digits unlock.
+      // Demo Mode has no server, so there is no real PIN: any 4 to 8 digits unlock.
       if (!/^\d{4,8}$/.test(pin.trim())) return false;
       const d = load();
-      if (!d.hosts.includes(uid)) d.hosts.push(uid);
+      if (!d.hosts.includes(device)) d.hosts.push(device);
       save(d);
       return true;
     },
 
     async leaveHost() {
       const d = load();
-      d.hosts = d.hosts.filter((h) => h !== uid);
+      d.hosts = d.hosts.filter((h) => h !== device && h !== me(d));
       save(d);
     },
 
-    async createRecoveryCode() {
-      await wait();
-      const code = uuid().replace(/-/g, '') + uuid().replace(/-/g, '');
+    async fetchRemoved(since) {
       const d = load();
-      d.codes[await hash(code)] = uid;
-      save(d);
-      return code;
+      const recent = <T extends { deleted_at: string | null }>(rows: T[]) =>
+        rows.filter((r) => r.deleted_at && r.deleted_at >= since).sort((a, b) => (a.deleted_at! < b.deleted_at! ? 1 : -1));
+      return clone({ dishes: recent(d.dishes), rsvps: recent(d.rsvps) });
     },
 
-    async redeemRecoveryCode(code) {
+    async restoreDish(id) {
       await wait();
       const d = load();
-      const h = await hash(code.trim());
-      const oldUid = d.codes[h];
-      if (!oldUid) throw new Error('That edit link is not valid.');
-      if (oldUid !== uid) {
-        if (d.rsvps.some((r) => r.user_id === oldUid)) d.rsvps = d.rsvps.filter((r) => r.user_id !== uid);
-        for (const x of d.dishes) if (x.user_id === oldUid) x.user_id = uid;
-        for (const x of d.rsvps) if (x.user_id === oldUid) x.user_id = uid;
-        for (const k of Object.keys(d.codes)) if (d.codes[k] === oldUid) d.codes[k] = uid;
-        if (d.hosts.includes(oldUid)) d.hosts = [...d.hosts.filter((x) => x !== oldUid), uid];
-        save(d);
+      if (!isHost(d)) throw new Error('Only the host can restore removed entries.');
+      const x = d.dishes.find((y) => y.id === id);
+      if (!x) throw new Error('NOT_ALLOWED');
+      x.deleted_at = null;
+      save(d);
+    },
+
+    async restoreRsvp(r) {
+      await wait();
+      const d = load();
+      if (!isHost(d)) throw new Error('Only the host can restore removed entries.');
+      const x = d.rsvps.find((y) => y.id === r.id);
+      if (!x) throw new Error('NOT_ALLOWED');
+      assertNameFree(d, x.name, x.id);
+      if (active(d.rsvps).some((y) => y.user_id === x.user_id)) {
+        throw new Error('That guest is already back on the list from another device.');
       }
-      const name =
-        d.rsvps.find((r) => r.user_id === uid)?.name ??
-        d.dishes.filter((x) => x.user_id === uid).at(-1)?.guest_name ??
-        null;
-      return { name, userId: uid };
+      const when = x.deleted_at;
+      x.deleted_at = null;
+      for (const dish of d.dishes) if (dish.user_id === x.user_id && when && dish.deleted_at === when) dish.deleted_at = null;
+      save(d);
+    },
+
+    async mergeGuests(fromGuest, intoGuest) {
+      await wait();
+      const d = load();
+      if (!isHost(d)) throw new Error('Only the host can merge guests.');
+      if (fromGuest === intoGuest) throw new Error('Pick two different guests.');
+      if (!active(d.rsvps).some((r) => r.user_id === intoGuest)) throw new Error('That guest is not on the list.');
+      const at = stamp();
+      for (const x of d.dishes) if (x.user_id === fromGuest) x.user_id = intoGuest;
+      for (const x of d.rsvps) if (x.user_id === fromGuest && !x.deleted_at) x.deleted_at = at;
+      for (const k of Object.keys(d.aliases)) if (d.aliases[k] === fromGuest) d.aliases[k] = intoGuest;
+      d.aliases[fromGuest] = intoGuest;
+      if (d.hosts.includes(fromGuest) && !d.hosts.includes(intoGuest)) d.hosts.push(intoGuest);
+      save(d);
     },
 
     async joinAs(name) {
       const d = load();
-      const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
-      const n = norm(name);
-      const target = [...d.rsvps].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).find((r) => norm(r.name) === n)?.user_id;
-      if (!n || !target || target === uid) return uid;
-      const mine = d.rsvps.find((r) => r.user_id === uid);
-      if (!mine || norm(mine.name) === n) {
-        // Same person on another device: bring this device's entries along.
-        d.rsvps = d.rsvps.filter((r) => r.user_id !== uid);
-        for (const x of d.dishes) if (x.user_id === uid) x.user_id = target;
-        for (const x of d.suggestions ?? []) if (x.user_id === uid) x.user_id = target;
-        if (d.hosts.includes(uid) && !d.hosts.includes(target)) d.hosts.push(target);
-        save(d);
+      const target = active(d.rsvps).find((r) => norm(r.name) === norm(name))?.user_id;
+      if (!target) throw new Error('Nobody called that is on the guest list.');
+      const cur = me(d);
+      if (target === cur) return cur;
+      if (!active(d.rsvps).some((r) => r.user_id === cur)) {
+        // This device had no entry of its own: same person, so bring its dishes along.
+        for (const x of d.dishes) if (x.user_id === cur && !x.deleted_at) x.user_id = target;
+        if (d.hosts.includes(cur) && !d.hosts.includes(target)) d.hosts.push(target);
       }
-      uid = target;
-      store.set(UID_KEY, uid);
-      return uid;
+      if (target === device) delete d.aliases[device];
+      else d.aliases[device] = target;
+      save(d);
+      return target;
     },
 
     async resetIdentity() {
-      uid = uuid();
-      store.set(UID_KEY, uid);
-      return uid;
+      device = uuid();
+      store.set(UID_KEY, device);
+      return device;
     },
 
     resetDemo() {

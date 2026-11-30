@@ -80,9 +80,8 @@ export function RecipeAssistant({
     }
     setError('');
     if (initialDish && autoGenerate) {
-      // Scale for everyone coming, so the recipe is ready to cook as shown.
-      const headcount = rsvps.filter((r) => r.status === 'coming').reduce((n, r) => n + 1 + (r.extra_people || 0), 0);
-      const n = Math.min(RECIPE_LIMITS.maxPeople, Math.max(RECIPE_LIMITS.minPeople, headcount || people));
+      // Scale for everyone on the guest list, so the recipe is ready to cook as shown.
+      const n = Math.min(RECIPE_LIMITS.maxPeople, Math.max(RECIPE_LIMITS.minPeople, rsvps.length || people));
       setPeople(n);
       void generate(undefined, initialDish, n);
     }
@@ -249,7 +248,7 @@ function RecipeCard({
     <article className="recipe-print">
       {result.source === 'sample' && (
         <p className="no-print font-display mb-5 text-[1.05rem] text-ink-faint italic">
-          A sample recipe{demo ? ' (demo mode)' : ''}, scaled for you while the AI is away.
+          {result.notice ?? <>A sample recipe{demo ? ' (demo mode)' : ''}, scaled for you while the AI is away.</>}
         </p>
       )}
 

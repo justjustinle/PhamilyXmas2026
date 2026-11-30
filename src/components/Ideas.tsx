@@ -13,7 +13,6 @@ export interface PickedIdea {
   category: CategoryId;
   tags: TagId[];
   notes: string;
-  suggestionId?: string;
 }
 
 const COURSE_LABEL: Record<IdeaCourse, string> = {
@@ -33,10 +32,11 @@ export function IdeaGenerator({
   onClose: () => void;
   onPick: (i: PickedIdea) => void;
 }) {
-  const { dishes, suggestions, event, accessToken } = usePotluck();
+  const { dishes, event, accessToken } = usePotluck();
   const [course, setCourse] = useState<IdeaCourse>('mains');
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [source, setSource] = useState<'ai' | 'sample'>('ai');
+  const [notice, setNotice] = useState('');
   const [shown, setShown] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -59,13 +59,11 @@ export function IdeaGenerator({
     setError('');
     const avoid = more ? shown : [];
     try {
-      const existing = [
-        ...dishes.map((d) => ({ dish: d.dish_name, course: d.category })),
-        ...suggestions.map((s) => ({ dish: s.dish_name, course: s.category })),
-      ];
+      const existing = dishes.map((d) => ({ dish: d.dish_name, course: d.category }));
       const res = await fetchIdeas({ course, existing, avoid }, await accessToken());
       setIdeas(res.ideas);
       setSource(res.source);
+      setNotice(res.notice ?? '');
       setShown([...avoid, ...res.ideas.map((i) => i.dish_name)]);
     } catch (e) {
       setError(e instanceof IdeaError ? e.message : 'Something went wrong. Try again.');
@@ -126,7 +124,7 @@ export function IdeaGenerator({
             </ul>
           )}
           {source === 'sample' && (
-            <p className="mt-3 text-[0.8125rem] text-ink-faint italic">A few classics while the AI is away.</p>
+            <p className="mt-3 text-[0.8125rem] text-ink-faint italic">{notice || 'A few classics while the AI is away.'}</p>
           )}
           <div className="mt-6 text-center">
             <Button variant="link" onClick={() => void generate(true)}>

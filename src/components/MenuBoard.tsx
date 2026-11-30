@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CATEGORIES, CATEGORY_BY_ID, TAGS, TAG_BY_ID } from '../lib/constants';
+import { CATEGORIES, CATEGORY_BY_ID } from '../lib/constants';
 import { SAMPLE_PREFIX } from '../lib/demoBackend';
-import type { CategoryId, Dish, TagId } from '../lib/types';
+import type { CategoryId, Dish } from '../lib/types';
 import { usePotluck } from '../state/potluck';
 import { Section } from './ui';
 
@@ -19,9 +19,8 @@ export function MenuBoard({
 }) {
   const { dishes } = usePotluck();
   const [cat, setCat] = useState<CategoryId | 'all'>('all');
-  const [tag, setTag] = useState<TagId | null>(null);
 
-  const visible = dishes.filter((d) => (cat === 'all' || d.category === cat) && (!tag || d.tags.includes(tag)));
+  const visible = dishes.filter((d) => cat === 'all' || d.category === cat);
   const groups = (cat === 'all' ? CATEGORIES : [CATEGORY_BY_ID[cat]]).map((c) => ({
     meta: c,
     items: visible.filter((d) => d.category === c.id),
@@ -41,25 +40,6 @@ export function MenuBoard({
           ))}
         </div>
       </nav>
-      <div className="-mx-6 mt-3 overflow-x-auto px-6 [scrollbar-width:none]">
-        <div className="flex w-max items-center gap-x-5" role="group" aria-label="Show only dishes that are">
-          <span className="text-sm text-ink-faint italic font-display text-[1.05rem]">Only</span>
-          {TAGS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={tag === t.id}
-              onClick={() => setTag(tag === t.id ? null : t.id)}
-              className={`min-h-11 text-[0.8125rem] whitespace-nowrap transition-colors ${
-                tag === t.id ? 'text-wine underline decoration-wine underline-offset-[6px]' : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="mt-10 space-y-14">
         {groups.map(({ meta, items }) => (
           <div key={meta.id}>
@@ -69,7 +49,7 @@ export function MenuBoard({
             {items.length === 0 ? (
               <p className="border-t border-rule pt-5">
                 <span className="font-display text-[1.25rem] text-ink-soft italic">
-                  {tag ? `No ${TAG_BY_ID[tag].label.toLowerCase()} ${meta.short.toLowerCase()} yet.` : meta.empty}
+                  {meta.empty}
                 </span>{' '}
                 <button
                   type="button"
@@ -134,18 +114,6 @@ function DishRow({
         {mine && <span className="text-brass"> (you)</span>}
         {sample && <span className="text-ink-faint"> · sample</span>}
       </p>
-      {dish.tags.some((t) => TAG_BY_ID[t]) && (
-        <p className="smallcaps mt-2.5 !text-[0.625rem] leading-relaxed">
-          {dish.tags
-            .filter((t) => TAG_BY_ID[t])
-            .map((t, i) => (
-              <span key={t} className="text-ink-faint">
-                {i > 0 && <span className="text-rule"> · </span>}
-                {TAG_BY_ID[t].label}
-              </span>
-            ))}
-        </p>
-      )}
       {dish.notes && <p className="mt-2.5 text-[0.9375rem] leading-relaxed break-words text-ink-soft">{dish.notes}</p>}
       <p className="mt-2 flex flex-wrap items-center gap-x-5 text-[0.8125rem]">
         <button type="button" onClick={() => onSimilar(dish)} className="min-h-11 text-ink-soft underline decoration-rule underline-offset-4 hover:text-wine">

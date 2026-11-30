@@ -272,7 +272,33 @@ export function createDemoBackend(): Backend {
         d.rsvps.find((r) => r.user_id === uid)?.name ??
         d.dishes.filter((x) => x.user_id === uid).at(-1)?.guest_name ??
         null;
-      return { name };
+      return { name, userId: uid };
+    },
+
+    async joinAs(name) {
+      const d = load();
+      const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+      const n = norm(name);
+      const target = [...d.rsvps].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).find((r) => norm(r.name) === n)?.user_id;
+      if (!n || !target || target === uid) return uid;
+      const mine = d.rsvps.find((r) => r.user_id === uid);
+      if (!mine || norm(mine.name) === n) {
+        // Same person on another device: bring this device's entries along.
+        d.rsvps = d.rsvps.filter((r) => r.user_id !== uid);
+        for (const x of d.dishes) if (x.user_id === uid) x.user_id = target;
+        for (const x of d.suggestions ?? []) if (x.user_id === uid) x.user_id = target;
+        if (d.hosts.includes(uid) && !d.hosts.includes(target)) d.hosts.push(target);
+        save(d);
+      }
+      uid = target;
+      store.set(UID_KEY, uid);
+      return uid;
+    },
+
+    async resetIdentity() {
+      uid = uuid();
+      store.set(UID_KEY, uid);
+      return uid;
     },
 
     resetDemo() {

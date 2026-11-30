@@ -104,7 +104,11 @@ export interface Backend {
   verifyHostPin(pin: string): Promise<boolean>;
   leaveHost(): Promise<void>;
   createRecoveryCode(): Promise<string>;
-  redeemRecoveryCode(code: string): Promise<{ name: string | null }>;
+  redeemRecoveryCode(code: string): Promise<{ name: string | null; userId: string }>;
+  /** Become the guest already on the list with this name (if any). Resolves with the guest id this device now acts as. */
+  joinAs(name: string): Promise<string>;
+  /** Start a fresh identity on this device ("Not you?"). Resolves with the new guest id. */
+  resetIdentity(): Promise<string>;
   /** Session token for calling our own serverless functions (null in Demo Mode). */
   accessToken(): Promise<string | null>;
   /** Demo only: wipe local data and reseed. */

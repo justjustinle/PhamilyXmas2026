@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CATEGORIES, LIMITS, TAGS, TAG_BY_ID } from '../lib/constants';
+import { CATEGORIES, LIMITS, TAG_BY_ID } from '../lib/constants';
 import { celebrate } from '../lib/motion';
 import { similarDishes } from '../lib/similar';
 import type { CategoryId, Dish, TagId } from '../lib/types';
 import { KEYS, store } from '../lib/util';
 import { usePotluck } from '../state/potluck';
-import { Button, Field, Sheet, Toggle, inputClass } from './ui';
+import { Button, Field, Sheet, inputClass } from './ui';
 
 export type DishFormTarget =
   | {
@@ -56,7 +56,7 @@ export function DishForm({
     } else {
       setDish((target.dishName ?? '').slice(0, LIMITS.dish));
       setCategory(target.category ?? suggestCategory());
-      setTags((target.tags ?? []).filter((t) => TAG_BY_ID[t]));
+      setTags([]);
       setNotes((target.notes ?? '').slice(0, LIMITS.notes));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,15 +86,6 @@ export function DishForm({
     .map((d) => `${ownerName(d)} is already bringing ${d.dish_name}`)
     .join('; ');
 
-  function toggleTag(id: TagId) {
-    setTags((cur) => {
-      if (cur.includes(id)) return cur.filter((t) => t !== id);
-      const next = [...cur, id];
-      if (id === 'vegan' && !next.includes('vegetarian')) next.push('vegetarian');
-      return next;
-    });
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     const d = dish.trim().replace(/\s+/g, ' ');
@@ -111,12 +102,11 @@ export function DishForm({
       target?.kind === 'edit'
         ? target.dish.guest_name
         : (myRsvp?.name || store.get(KEYS.name) || 'A guest').slice(0, LIMITS.name);
-    const order = TAGS.map((t) => t.id);
     const input = {
       guest_name: guestName,
       dish_name: d,
       category,
-      tags: [...tags].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+      tags,
       notes: notes.trim().slice(0, LIMITS.notes),
       // Claiming from a request always takes it off the "Need an idea?" list.
       ...(target?.kind === 'new' && target.suggestionId ? { suggestion_id: target.suggestionId } : {}),
@@ -193,17 +183,6 @@ export function DishForm({
             ))}
           </select>
         </Field>
-
-        <fieldset className="mb-7">
-          <legend className="smallcaps mb-1 text-ink-soft">Good to know</legend>
-          <div className="grid grid-cols-2 gap-x-4">
-            {TAGS.map((t) => (
-              <Toggle key={t.id} checked={tags.includes(t.id)} onClick={() => toggleTag(t.id)}>
-                {t.label}
-              </Toggle>
-            ))}
-          </div>
-        </fieldset>
 
         <Field label="Notes" hint="optional" htmlFor="dish-notes" count={notes.length} max={LIMITS.notes}>
           <input

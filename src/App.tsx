@@ -58,27 +58,42 @@ export default function App() {
     if (isNew && !store.get(KEYS.recoveryDismissed)) setTimeout(() => setRecoveryOpen(true), 900);
   };
 
-  // Signing up means coming: put this guest on the list once the data has loaded.
+  // Signing up means coming. Once data has loaded:
+  //  - if someone with this name is already on the list (another phone, or an old duplicate),
+  //    this phone becomes that guest;
+  //  - otherwise add this guest to the list.
   const joining = useRef(false);
-  const { phase, userId, myRsvp, saveRsvp } = p;
+  const { phase, userId, myRsvp, saveRsvp, rsvps, joinAs } = p;
   useEffect(() => {
     if (!welcomed || phase !== 'ready' || !userId || joining.current) return;
     const name = store.get(KEYS.name);
     if (!name || store.get(KEYS.notComing)) return;
-    if (myRsvp) {
-      if (myRsvp.name !== name) {
-        joining.current = true;
-        void saveRsvp({ name, status: 'coming', extra_people: 0, dietary: myRsvp.dietary }, myRsvp).finally(() => {
+    const norm = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase();
+    const canonical = [...rsvps]
+      .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1))
+      .find((r) => norm(r.name) === norm(name));
+    if (canonical && canonical.user_id !== userId) {
+      joining.current = true;
+      void joinAs(name)
+        .catch(() => {})
+        .finally(() => {
           joining.current = false;
         });
+      return;
+    }
+    if (myRsvp) {
+      if (myRsvp.name !== name) {
+        store.set(KEYS.name, myRsvp.name);
+        setGuestName(myRsvp.name);
       }
       return;
     }
     joining.current = true;
     void saveRsvp({ name, status: 'coming', extra_people: 0, dietary: '' }).then((ok) => {
-      if (!ok) joining.current = false;
+      // On failure leave `joining` set: no retry loop this page load (the error toast already showed).
+      if (ok) joining.current = false;
     });
-  }, [welcomed, phase, userId, myRsvp, saveRsvp, guestName]);
+  }, [welcomed, phase, userId, myRsvp, rsvps, saveRsvp, joinAs, guestName]);
 
   if (!welcomed) {
     return (
@@ -143,9 +158,13 @@ export default function App() {
         onIdeas={scrollToIdeas}
         guestName={p.myRsvp?.name || guestName || store.get(KEYS.name) || ''}
         onSwitchGuest={() => {
+          // A different person on this phone: start a fresh identity, then ask their name.
           store.remove(KEYS.name);
+          store.remove(KEYS.recoveryCode);
+          store.remove(KEYS.notComing);
           setGuestName('');
           setWelcomed(false);
+          void p.resetIdentity().catch(() => {});
         }}
       />
 

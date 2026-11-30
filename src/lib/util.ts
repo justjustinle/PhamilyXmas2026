@@ -1,4 +1,4 @@
-import { CATEGORIES, DEFAULT_TARGETS, TAG_BY_ID } from './constants';
+import { CATEGORIES, DEFAULT_TARGETS } from './constants';
 import type { CategoryId, Dish, EventDetails, Rsvp } from './types';
 
 /** UUID v4 that also works on plain-http LAN addresses (crypto.randomUUID needs HTTPS). */
@@ -179,9 +179,8 @@ export function whatsappSummary(event: EventDetails, dishes: Dish[], rsvps: Rsvp
     lines.push(`${c.emoji} *${c.label}* (${counts[c.id]}/${targets[c.id]})`);
     if (list.length === 0) lines.push('  _Nothing yet_');
     for (const d of list) {
-      const tags = d.tags.map((t) => TAG_BY_ID[t]?.label).filter(Boolean);
       const who = rsvps.find((r) => r.user_id === d.user_id)?.name ?? d.guest_name;
-      lines.push(`• ${d.dish_name} — ${who}${tags.length ? ` (${tags.join(', ')})` : ''}`);
+      lines.push(`• ${d.dish_name} — ${who}`);
     }
   }
   const short = CATEGORIES.filter((c) => counts[c.id] < targets[c.id]).map(

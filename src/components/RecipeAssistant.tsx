@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CATEGORY_BY_ID, TAG_BY_ID } from '../lib/constants';
+import { CATEGORY_BY_ID } from '../lib/constants';
 import { celebrate } from '../lib/motion';
 import { RecipeError, fetchRecipe } from '../lib/recipeClient';
 import {
-  DIET_LABEL,
   RECIPE_LIMITS,
   type DietFilter,
   type PortionStyle,
@@ -22,8 +21,6 @@ export interface ClaimFromRecipe {
   notes: string;
 }
 
-// No allergy filters: preferences only.
-const DIETS: DietFilter[] = ['vegan', 'gluten_free', 'dairy_free'];
 const LOADING_LINES = ['Warming the oven', 'Doing the maths for a crowd', 'Going gently on the salt', 'Finding a big enough tin'];
 
 /** One quiet editorial line on the page that opens the helper. */
@@ -58,7 +55,7 @@ export function RecipeAssistant({
   const [dish, setDish] = useState('');
   const [people, setPeople] = useState(12);
   const [portion, setPortion] = useState<PortionStyle>('tasting');
-  const [diet, setDiet] = useState<DietFilter[]>([]);
+  const diet: DietFilter[] = [];
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [line, setLine] = useState(0);
@@ -188,7 +185,7 @@ export function RecipeAssistant({
             />
           </div>
 
-          <fieldset className="mb-7">
+          <fieldset className="mb-9">
             <legend className="smallcaps mb-1 text-ink-soft">Portions</legend>
             <div className="flex flex-wrap gap-x-8" role="radiogroup">
               <Toggle role="radio" checked={portion === 'tasting'} onClick={() => setPortion('tasting')}>
@@ -197,21 +194,6 @@ export function RecipeAssistant({
               <Toggle role="radio" checked={portion === 'full'} onClick={() => setPortion('full')}>
                 A full plate
               </Toggle>
-            </div>
-          </fieldset>
-
-          <fieldset className="mb-9">
-            <legend className="smallcaps mb-1 text-ink-soft">Make it</legend>
-            <div className="flex flex-wrap gap-x-8">
-              {DIETS.map((d) => (
-                <Toggle
-                  key={d}
-                  checked={diet.includes(d)}
-                  onClick={() => setDiet((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))}
-                >
-                  {DIET_LABEL[d]}
-                </Toggle>
-              ))}
             </div>
           </fieldset>
 
@@ -243,7 +225,6 @@ function RecipeCard({
 }) {
   const r = result.recipe;
   const cat = CATEGORY_BY_ID[r.category];
-  const tags = r.tags.filter((t) => TAG_BY_ID[t]);
   return (
     <article className="recipe-print">
       {result.source === 'sample' && (
@@ -256,9 +237,6 @@ function RecipeCard({
       <p className="smallcaps mt-4 leading-loose text-ink-faint">
         {cat && <>{cat.label} · </>}Serves {r.servings} {r.portion_style === 'tasting' ? '(tasting)' : ''} · Prep {r.prep_minutes} min · Cook{' '}
         {r.cook_minutes} min
-        {tags.map((t) => (
-          <span key={t}> · {TAG_BY_ID[t].label}</span>
-        ))}
       </p>
 
       <section className="mt-9">

@@ -1,9 +1,9 @@
 @import 'tailwindcss';
 
 /*
- * Editorial holiday palette. Colours are CSS variables so dark mode
- * ("candlelit") swaps them in one place; components just use paper / ink /
- * wine / brass / rule.
+ * Editorial holiday palette as CSS variables (paper / ink / wine / brass /
+ * rule). Always the light alabaster palette, even when the phone is in
+ * dark mode: the invitation should look the same for everyone.
  */
 @theme inline {
   --font-display: 'Cormorant Garamond', 'Cormorant', ui-serif, Georgia, serif;
@@ -40,24 +40,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    /* candlelit: warm umber paper, cream ink */
-    --paper: #17130f;
-    --paper-2: #211b16;
-    --ink: #f1eae0;
-    --ink-soft: #c9bfb3;
-    --ink-faint: #8f857b;
-    --rule: #3b332c;
-    --wine: #d9666c;
-    --wine-btn: #9e2a32;
-    --wine-btn-hover: #b3333c;
-    --on-wine: #fff8f0;
-    --brass: #d4a23a;
-    --pine: #8fb39b;
-  }
-}
 
 html {
   background: var(--paper);
@@ -153,6 +135,88 @@ body {
   100% { transform: translate3d(0, 106vh, 0); }
 }
 
+
+/* ---------- The wrapped invitation (welcome page) ---------- */
+.gift g, .gift rect, .gift ellipse {
+  transform-box: fill-box;
+}
+.gift.is-idle {
+  animation: gift-breathe 3.6s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.gift-button:hover .gift.is-idle {
+  animation-play-state: paused;
+  transform: translateY(-4px);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes gift-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.018); }
+}
+.gift-glow { opacity: 0; transform-origin: center; }
+.gift-bow-l { transform-origin: 100% 60%; }
+.gift-bow-r { transform-origin: 0% 60%; }
+.gift-knot { transform-origin: center; }
+.gift-tails { transform-origin: 50% 0%; }
+.gift-ribbon-v { transform-origin: 50% 100%; }
+.gift-ribbon-lid { transform-origin: 50% 100%; }
+.gift-lid { transform-origin: 30% 100%; }
+.gift-body { transform-origin: 50% 100%; }
+
+/* 1. the bow unties */
+.is-opening .gift-bow-l { animation: bow-l 560ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards; }
+.is-opening .gift-bow-r { animation: bow-r 560ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards; }
+.is-opening .gift-knot { animation: knot 420ms cubic-bezier(0.55, 0, 0.75, 0.3) 120ms forwards; }
+.is-opening .gift-tails { animation: tails 520ms cubic-bezier(0.55, 0, 0.75, 0.3) 80ms forwards; }
+/* 2. ribbons slip away */
+.is-opening .gift-ribbon-lid { animation: ribbon-away 380ms cubic-bezier(0.55, 0, 0.75, 0.3) 260ms forwards; }
+.is-opening .gift-ribbon-v { animation: ribbon-away 460ms cubic-bezier(0.55, 0, 0.75, 0.3) 320ms forwards; }
+/* 3. the lid lifts, 4. light escapes, 5. the box dissolves */
+.is-opening .gift-lid { animation: lid 760ms cubic-bezier(0.22, 1, 0.36, 1) 480ms forwards; }
+.is-opening .gift-glow { animation: glow 1250ms ease-out 620ms forwards; }
+.is-opening .gift-body { animation: body 620ms cubic-bezier(0.4, 0, 0.2, 1) 980ms forwards; }
+.is-opening .gift-shadow { animation: fade-out 500ms ease 1000ms forwards; }
+
+@keyframes bow-l { to { transform: translate(-22px, -6px) rotate(-38deg) scale(0.55); opacity: 0; } }
+@keyframes bow-r { to { transform: translate(22px, -6px) rotate(38deg) scale(0.55); opacity: 0; } }
+@keyframes knot { to { transform: scale(0.2); opacity: 0; } }
+@keyframes tails { to { transform: translateY(12px) scaleY(0.6); opacity: 0; } }
+@keyframes ribbon-away { to { transform: scaleY(0); opacity: 0; } }
+@keyframes lid {
+  0% { transform: none; opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(-6px, -78px) rotate(-7deg); opacity: 0; }
+}
+@keyframes glow {
+  0% { opacity: 0; transform: scale(0.5); }
+  45% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes body { to { transform: translateY(14px) scale(0.92); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.gift-hint {
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+.gift-hint.is-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* the welcome card rising out of the box */
+.reveal-wait {
+  opacity: 0;
+  transform: translateY(28px) scale(0.9);
+}
+.reveal-in {
+  animation: reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) 1000ms both;
+  transform-origin: 50% 70%;
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(28px) scale(0.9); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -164,6 +228,7 @@ body {
   }
   .fleck { display: none; }
   .flame, .rise { animation: none !important; opacity: 1; }
+  .reveal-wait { opacity: 1; transform: none; }
 }
 
 /* ---------- Print: only the recipe card ---------- */

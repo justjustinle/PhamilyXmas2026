@@ -15,7 +15,14 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'phamily-auth' },
   });
   let initPromise: Promise<string> | null = null;
-  let uid = '';
+  let authUid = ''; // this browser's anonymous user
+  let uid = ''; // the guest this browser acts as (may be linked to another device's guest)
+  const whoami = async () => {
+    const { data, error } = await sb.rpc('my_owner_uid');
+    check(error);
+    uid = String(data ?? authUid);
+    return uid;
+  };
 
   return {
     mode: 'live',
@@ -30,8 +37,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           session = res.data.session;
         }
         if (!session) throw new Error('Could not start a guest session.');
-        uid = session.user.id;
-        return uid;
+        authUid = session.user.id;
+        return whoami();
       })().catch((e) => {
         initPromise = null;
         throw e;
@@ -64,9 +71,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async fetchIsHost() {
-      const { data, error } = await sb.from('hosts').select('user_id').eq('user_id', uid).maybeSingle();
+      const { data, error } = await sb.rpc('is_host');
       check(error);
-      return !!data;
+      return data === true;
     },
 
     subscribe(onChange, onResync, onConnection) {
@@ -209,7 +216,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async leaveHost() {
-      const { error } = await sb.from('hosts').delete().eq('user_id', uid);
+      const { error } = await sb.from('hosts').delete().in('user_id', [authUid, uid]);
       check(error);
     },
 
@@ -223,7 +230,24 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const { data, error } = await sb.rpc('redeem_recovery_code', { code });
       check(error);
       const res = (data ?? {}) as { name?: string | null };
-      return { name: res.name ?? null };
+      return { name: res.name ?? null, userId: await whoami() };
+    },
+
+    async joinAs(name) {
+      const { data, error } = await sb.rpc('join_as_guest', { guest_name: name });
+      check(error);
+      uid = String(data ?? uid);
+      return uid;
+    },
+
+    async resetIdentity() {
+      await sb.auth.signOut({ scope: 'local' });
+      const res = await sb.auth.signInAnonymously();
+      check(res.error);
+      if (!res.data.session) throw new Error('Could not start a guest session.');
+      authUid = res.data.session.user.id;
+      initPromise = Promise.resolve(authUid);
+      return whoami();
     },
   };
 }

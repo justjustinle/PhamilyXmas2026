@@ -39,8 +39,9 @@ recipes.
    Row Level Security policies, the RPC functions (`verify_host_pin`,
    `create_recovery_code`, `redeem_recovery_code`), adds the tables to Realtime,
    and seeds the event with the defaults. It is safe to run again.
-   (Projects created before 30 Nov 2026 only need
-   `supabase/migration-2026-11-30-suggestions.sql`.)
+   (Projects created before 30 Nov 2026 need
+   `supabase/migration-2026-11-30-suggestions.sql` then
+   `supabase/migration-2026-11-30-shared-guests.sql`.)
 3. **Turn on anonymous sign-ins:** **Authentication → Sign In / Providers →
    Allow anonymous sign-ins** → enable → **Save**.
    (Optional but recommended: **Authentication → Attack Protection → enable
@@ -138,11 +139,12 @@ regenerate it, run `node scripts/generate-images.cjs` (needs Playwright).
 
 | Thing | How |
 | --- | --- |
-| Welcome screen | First visit on a phone shows a snowy "Welcome!" screen asking only for a name (skipped when arriving via an edit link). "Not you?" in the header switches the name. |
 | Guest list | Signing up means you're coming: no RSVP statuses or +1s. "Who's signed up" lists everyone with how many dishes they've claimed. Guests can rename themselves or choose "I can't make it after all". |
 | Dish requests | "Need an idea?" lists dishes guests have asked for (`dish_suggestions`; anyone can add one, the author or a host can remove it). "I'll bring this" pre-fills the claim form, and the claimed request disappears (via `dishes.suggestion_id`); it returns if that dish is removed. |
 | Similar-dish check | Claiming "steamed brussels sprouts" when "roasted brussel sprouts" is already on the menu asks "Are you sure?" first. Pure keyword matching in `src/lib/similar.ts` (cooking words stripped, plurals/accents/typos/synonyms normalised, generic words like "salad" ignored): no AI, instant, free. |
-| Design | Editorial invitation: alabaster paper, charcoal ink, burgundy and antique brass, Cormorant Garamond + Plus Jakarta Sans, hairline rules and hand-drawn pine/candle line art (`src/components/Ornaments.tsx`). Colours are CSS variables in `src/index.css`, with a candlelit dark mode. |
+| Design | Editorial invitation: alabaster paper, charcoal ink, burgundy and antique brass, Cormorant Garamond + Plus Jakarta Sans, hairline rules and hand-drawn pine/candle line art (`src/components/Ornaments.tsx`). Colours are CSS variables in `src/index.css`; always the light palette, even in phone dark mode. |
+| Same name, same guest | Typing a name that's already on the guest list (any device, case-insensitive) makes this device that guest: `join_as_guest` links the device's anonymous id to the existing guest via `guest_aliases`, and every ownership rule uses `my_owner_uid()`. Old duplicates collapse into the earliest entry. "Not you?" signs the phone out and starts a fresh guest. Anyone who knows a name can act as that guest, which is fine for a family page. |
+| Welcome | A wrapped gift (burgundy, antique-gold ribbon) that unties and opens into the invitation card; "Skip" and reduced motion go straight to the card. |
 | Guest identity | On first visit the app calls `supabase.auth.signInAnonymously()`. Each browser gets a persistent user id; their name is remembered in localStorage. |
 | Permissions | RLS: anyone can read; signed-in (including anonymous) users can insert rows only with their own `user_id`; update and delete only where `user_id = auth.uid()` or the caller is in `hosts`. The UI hides buttons too, but the database is what enforces it. |
 | Device recovery | After a guest's first sign-up they're offered a private "edit link" (`/#recover=<code>`), sent to themselves via WhatsApp. Only a SHA-256 hash of the code is stored. Opening it on another phone calls `redeem_recovery_code`, which moves that guest's dishes, guest-list entry and host flag to the new device. |

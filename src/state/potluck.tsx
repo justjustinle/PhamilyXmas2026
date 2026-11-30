@@ -53,6 +53,10 @@ export interface PotluckApi extends State {
   leaveHost(): Promise<void>;
   createRecoveryCode(): Promise<string>;
   accessToken(): Promise<string | null>;
+  /** Become the existing guest with this name, if there is one. */
+  joinAs(name: string): Promise<void>;
+  /** Fresh identity on this device ("Not you?"). */
+  resetIdentity(): Promise<void>;
   resetDemo?: () => void;
 }
 
@@ -118,11 +122,13 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
     let unsubscribe = () => {};
     (async () => {
       try {
-        const userId = await backend.init();
+        let userId = await backend.init();
         if (cancelled) return;
         if (initialRecoveryCode) {
           try {
-            const { name } = await backend.redeemRecoveryCode(initialRecoveryCode);
+            const res = await backend.redeemRecoveryCode(initialRecoveryCode);
+            const { name } = res;
+            userId = res.userId;
             store.set(KEYS.recoveryCode, initialRecoveryCode);
             store.set(KEYS.recoveryDismissed, '1');
             if (name) store.set(KEYS.name, name);
@@ -265,6 +271,17 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
 
       createRecoveryCode: () => backend.createRecoveryCode(),
       accessToken: () => backend.accessToken(),
+
+      async joinAs(name) {
+        const id = await backend.joinAs(name);
+        const [snap, isHost] = await Promise.all([backend.fetchAll(), backend.fetchIsHost()]);
+        setState((s) => ({ ...s, ...snap, userId: id, isHost }));
+      },
+
+      async resetIdentity() {
+        const id = await backend.resetIdentity();
+        setState((s) => ({ ...s, userId: id, isHost: false }));
+      },
 
       resetDemo: backend.resetDemo
         ? () => {

@@ -171,7 +171,7 @@ export default function App() {
       <Header
         ref={ctaRef}
         onClaim={() => claim()}
-        onIdeas={scrollToIdeas}
+        onIdeas={() => setGeneratorOpen(true)}
         theme={theme}
         onToggleTheme={toggleTheme}
         guestName={p.myRsvp?.name || guestName || store.get(KEYS.name) || ''}

@@ -192,12 +192,14 @@ choice below favours "obvious on a phone, in one tap" over features.
 - **The title.** The event is called **Phamily Xmas Dinner**, set over two
   lines ("Phamily Xmas", then "Dinner") with the year underneath, above the
   hand-drawn roast dinner.
-- **One hand-drawn style.** All art (the roast dinner spread, turkey, pudding,
-  Santa, course icons, elves) is inline SVG in
+- **One hand-drawn style.** All art (the roast dinner spread, the section
+  dividers, course icons, elves) is inline SVG in
   `src/components/Illustrations.tsx`, with thin ink strokes and burgundy, brass
   and pine accents taken from the theme, so it follows dark mode.
 - **Few lines.** Sections are separated by space and small illustrated
-  vignettes rather than boxes and rules. Lists such as the Guest list have no
+  vignettes rather than boxes and rules: a place setting (plate, knife and
+  fork, a rolled napkin tied with a bow) above the Menu, a parade of elves
+  above the Guest list, and bells on a pine swag above the recipe helper. Lists such as the Guest list have no
   dividers or dot leaders.
 - **Centred section titles.** Menu, Guest list and the rest all use the shared
   `Section` component, which centres the title.

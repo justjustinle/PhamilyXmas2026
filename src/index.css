@@ -8,6 +8,8 @@
 @theme inline {
   --font-display: 'Cormorant Garamond', 'Cormorant', ui-serif, Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The handwritten sign-off in the footer. */
+  --font-script: 'Mrs Saint Delafield', 'Pinyon Script', cursive;
 
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
@@ -296,4 +298,13 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .elf-run, .elf-hop, .elf-leg, .pile-bump { animation: none !important; }
+}
+
+/* ---------- Sign-off: fountain pen on paper ---------- */
+.signoff {
+  font-family: var(--font-script);
+  color: var(--ink);
+  /* A faint feather at the edges, like ink settling into paper. */
+  text-shadow: 0 0 0.5px var(--ink);
+  transform: rotate(-3deg);
 }

@@ -10,11 +10,11 @@ import { GuestForm } from './components/GuestForm';
 import { IdeaGenerator } from './components/Ideas';
 import { Welcome, type WelcomeChoice } from './components/Welcome';
 import { Button, Sheet } from './components/ui';
-import { Pudding, Santa, Turkey, Vignette } from './components/Illustrations';
+import { Bells, ElvesParade, PlaceSetting, Vignette } from './components/Illustrations';
 import { Sprig } from './components/Ornaments';
 import { LIMITS } from './lib/constants';
 import type { CategoryId, Dish, Rsvp } from './lib/types';
-import { KEYS, friendlyError, inviteMessage, store, whatsappLink } from './lib/util';
+import { KEYS, friendlyError, store } from './lib/util';
 import { usePotluck } from './state/potluck';
 import { celebrate } from './lib/motion';
 import { useToast } from './state/toasts';
@@ -208,7 +208,7 @@ export default function App() {
         ) : (
           <div className="space-y-20 pt-14">
             <Vignette className="mx-auto max-w-sm">
-              <Santa className="h-28 w-auto" />
+              <PlaceSetting className="h-24 w-auto" />
             </Vignette>
             <CategoryBalance
               onClaim={claim}
@@ -216,7 +216,7 @@ export default function App() {
               onDelete={(dish) => setConfirm({ kind: 'dish', dish })}
             />
             <Vignette>
-              <Turkey className="h-20 w-auto" />
+              <ElvesParade className="h-auto w-full max-w-[19rem]" />
             </Vignette>
             <GuestList
               onEditDish={(dish) => setDishTarget({ kind: 'edit', dish })}
@@ -226,7 +226,7 @@ export default function App() {
               }}
             />
             <Vignette>
-              <Pudding className="h-20 w-auto" />
+              <Bells className="h-auto w-full max-w-[15rem]" />
             </Vignette>
             <RecipeHelperCard
               onOpen={() => {
@@ -240,14 +240,7 @@ export default function App() {
         )}
 
         <footer className="mt-24 text-center">
-          <Button
-            variant="secondary"
-            arrow
-            onClick={() => window.open(whatsappLink(inviteMessage(p.event)), '_blank', 'noopener')}
-          >
-            Share on WhatsApp
-          </Button>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
             {(p.myRsvp || myDishes.length > 0) && (
               <button type="button" onClick={() => setConfirm({ kind: 'leave' })} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
                 Leave

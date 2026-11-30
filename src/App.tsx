@@ -240,7 +240,7 @@ export default function App() {
         )}
 
         <footer className="mt-24 text-center">
-          <div className="flex flex-wrap items-center justify-center gap-x-8 text-[0.8125rem] text-ink-soft">
+          <div className="font-display flex flex-wrap items-center justify-center gap-x-8 text-[1.2rem] text-ink-soft">
             {(p.myRsvp || myDishes.length > 0) && (
               <button type="button" onClick={() => setConfirm({ kind: 'leave' })} className="min-h-11 underline decoration-rule underline-offset-4 hover:text-wine">
                 Leave
@@ -253,7 +253,7 @@ export default function App() {
             )}
           </div>
           <div className="mt-12 flex flex-col items-center">
-            <p className="signoff text-[2.6rem] leading-none">With love, the Phamily</p>
+            <p className="signoff text-[2rem] leading-[1.5]">With love, the Phamily</p>
             {/* a quick pen flourish under the signature */}
             <svg viewBox="0 0 160 14" className="mt-1 h-3.5 w-40 text-ink" aria-hidden>
               <path
@@ -278,10 +278,10 @@ export default function App() {
         aria-hidden={!showDock}
       >
         <div className="mx-auto flex max-w-md items-center gap-3">
-          <Button tabIndex={showDock ? 0 : -1} arrow onClick={() => claim()} className="flex-1">
+          <Button tabIndex={showDock ? 0 : -1} arrow onClick={() => claim()} className="flex-1 font-display !text-[1.4rem] !font-medium !tracking-normal !normal-case">
             Claim a dish
           </Button>
-          <Button tabIndex={showDock ? 0 : -1} variant="secondary" onClick={() => setGeneratorOpen(true)} className="shrink-0 !px-4">
+          <Button tabIndex={showDock ? 0 : -1} variant="secondary" onClick={() => setGeneratorOpen(true)} className="shrink-0 !px-4 font-display !text-[1.4rem] !font-medium !tracking-normal !normal-case">
             <Lightbulb className="size-4" strokeWidth={1.75} aria-hidden />
             Ideas
           </Button>

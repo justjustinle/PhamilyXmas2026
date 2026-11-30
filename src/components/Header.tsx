@@ -95,10 +95,10 @@ export const Header = forwardRef<
       </div>
 
       <div ref={ctaRef} className="mx-auto mt-11 flex max-w-sm flex-col items-center gap-3">
-        <Button arrow onClick={onClaim} className="w-full">
+        <Button arrow onClick={onClaim} className="w-full font-display !text-[1.4rem] !font-medium !tracking-normal !normal-case">
           Claim a dish
         </Button>
-        <Button variant="link" onClick={onIdeas}>
+        <Button variant="link" onClick={onIdeas} className="font-display !text-[1.3rem]">
           Need an idea?
         </Button>
       </div>

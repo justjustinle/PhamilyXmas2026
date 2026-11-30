@@ -358,7 +358,8 @@ revoke all on function public.redeem_recovery_code(text)  from public, anon;
 grant execute on function public.verify_host_pin(text)     to authenticated;
 grant execute on function public.create_recovery_code()     to authenticated;
 grant execute on function public.redeem_recovery_code(text) to authenticated;
-grant execute on function public.is_host()                  to anon, authenticated;
+revoke all on function public.is_host()                    from public, anon;
+grant execute on function public.is_host()                  to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Realtime: broadcast row changes on these tables

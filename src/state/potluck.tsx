@@ -112,7 +112,13 @@ export function PotluckProvider({ children }: { children: ReactNode }) {
     let unsubscribe = () => {};
     (async () => {
       try {
-        const userId = await backend.init();
+        // If signing in hangs (a stuck network or browser storage), show the retry screen instead of waiting forever.
+        const userId = await Promise.race([
+          backend.init(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Couldn't connect. Check your connection and try again.")), 15_000),
+          ),
+        ]);
         if (cancelled) return;
         const [snap, isHost] = await Promise.all([backend.fetchAll(), backend.fetchIsHost()]);
         if (cancelled) return;

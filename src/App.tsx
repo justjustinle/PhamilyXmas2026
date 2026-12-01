@@ -134,21 +134,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [welcomed, phase, myRsvp]);
 
-  if (!welcomed) {
-    return (
-      <>
-        <Welcome
-          onDone={(choice) => {
-            joining.current = true;
-            setWelcomed(true);
-            window.scrollTo(0, 0);
-            void join(choice);
-          }}
-        />
-      </>
-    );
-  }
-
   if (p.phase === 'error') {
     return (
       <main className="grid min-h-dvh place-items-center px-8 text-center">
@@ -161,6 +146,21 @@ export default function App() {
           </Button>
         </div>
       </main>
+    );
+  }
+
+  if (!welcomed) {
+    return (
+      <>
+        <Welcome
+          onDone={(choice) => {
+            joining.current = true;
+            setWelcomed(true);
+            window.scrollTo(0, 0);
+            void join(choice);
+          }}
+        />
+      </>
     );
   }
 

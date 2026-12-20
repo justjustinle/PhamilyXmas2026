@@ -176,6 +176,48 @@ and it ends with `ALL TESTS PASSED`. To run it on a plain local Postgres, load
 `supabase/tests/00_local_stub.sql` (a stand-in for Supabase's roles,
 `auth.uid()` and Vault) and `schema.sql` first.
 
+### 7. (Optional) Use the dinner from Claude (MCP)
+
+[`api/mcp.ts`](api/mcp.ts) is an **MCP server** at `/api/mcp`, so Claude (or
+any MCP client) can answer questions about the dinner and do what guests and
+the host can do on the page: "what's still missing?", "put me down for a
+trifle", "I'm the host, move it to 5pm".
+
+To connect it in Claude: **Settings → Connectors → Add custom connector**, and
+paste `https://phamily-xmas.vercel.app/api/mcp` (your own site URL). No login
+is needed.
+
+| Who | Tools |
+| --- | --- |
+| Anyone | `get_event`, `list_menu`, `list_guests`, `check_dish` (same similar-dish check as the page), `whats_needed` |
+| A guest, by name | `join_dinner`, `claim_dish`, `edit_dish`, `remove_dish`, `rename_guest`, `leave_dinner` |
+| The host, with the host PIN | `host_update_event` (title, time, venue, note, course targets), `host_remove_guest`, `host_merge_guests`, `host_list_removed`, `host_restore`; and `edit_dish`, `remove_dish`, `rename_guest` for anyone |
+
+How it stays safe:
+
+- **Same rules as the page.** Every change runs as its own short anonymous
+  Supabase session ([`api/_lib/potluckDb.ts`](api/_lib/potluckDb.ts)), so Row
+  Level Security and the database functions decide what is allowed. A guest
+  can only change their own dishes.
+- **Guests act by name**, the same trust as "Yes, that's me" on the page:
+  anyone with the link can act as any guest. Removing is always a soft delete
+  the host can restore.
+- **Host actions need the PIN**, checked by `verify_host_pin` in the database
+  (with its rate limit). The PIN is never stored by the server; the session
+  drops its host access and signs out when the action ends.
+- **Claude is told** to ask who the person is rather than guess, to check for
+  similar dishes before claiming, to confirm before removing anything, and to
+  use only a PIN the person gives it. A PIN typed into a chat stays in that
+  chat's history, so change it after the dinner if that matters to you.
+- **Read-only switch.** Set `MCP_READ_ONLY=1` in Vercel to offer only the
+  reading tools.
+
+Needs anonymous sign-ins on (step 1). If CAPTCHA is turned on in Supabase, the
+server can't sign in and changes fail with a clear message; reading still
+works. Each change adds one anonymous user to **Authentication → Users**,
+which is harmless. Without Supabase settings it answers from a small sample
+menu and says so.
+
 ---
 
 ## Design decisions
@@ -332,6 +374,8 @@ choice below favours "obvious on a phone, in one tap" over features.
 ```
 api/recipe.ts                     Claude recipe function (Vercel serverless)
 api/idea.ts                       Claude dish-idea function (Vercel serverless)
+api/mcp.ts                        MCP server: read the dinner, guest and host actions
+api/_lib/potluckDb.ts             Database sessions for the MCP server (anon sign-in, RLS)
 api/_lib/guard.ts                 Shared session check, AI limits and daily cap
 supabase/schema.sql               Tables, views, RLS, triggers, RPCs, realtime, seed
 supabase/migration-2026-11-30-tidy.sql   Upgrade for an existing project

@@ -184,7 +184,7 @@ the host can do on the page: "what's still missing?", "put me down for a
 trifle", "I'm the host, move it to 5pm".
 
 To connect it in Claude: **Settings → Connectors → Add custom connector**, and
-paste `https://phamily-xmas.vercel.app/api/mcp` (your own site URL). No login
+paste `https://phamilyxmas2026.vercel.app/api/mcp`. No login
 is needed.
 
 | Who | Tools |
